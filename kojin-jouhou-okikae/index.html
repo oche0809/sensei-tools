@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>個人情報の置き換えツール(AIに相談する前に)</title>
+<style>
+  :root { --ink:#1f2933; --sub:#52606d; --line:#cbd2d9; --bg:#f5f7fa; --accent:#1d5fa8; --ok:#1c7c4a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif; color:var(--ink); background:var(--bg); line-height:1.7; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:16px 20px; }
+  header h1 { margin:0; font-size:1.3rem; }
+  header p { margin:4px 0 0; color:var(--sub); font-size:.92rem; }
+  main { max-width:880px; margin:0 auto; padding:16px 16px 60px; }
+  .badge { display:inline-block; background:#e6f4ec; color:var(--ok); border:1px solid #b7dfc8; border-radius:999px; padding:2px 12px; font-size:.85rem; font-weight:600; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin:16px 0; }
+  h2 { margin:0 0 8px; font-size:1.05rem; }
+  h2 .n { display:inline-block; background:var(--accent); color:#fff; border-radius:50%; width:1.7em; height:1.7em; text-align:center; line-height:1.7em; font-size:.9rem; margin-right:8px; }
+  label { font-weight:600; font-size:.92rem; }
+  textarea { width:100%; min-height:130px; padding:10px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:1rem; resize:vertical; }
+  textarea:focus, input:focus, button:focus-visible { outline:3px solid #8fb8e8; outline-offset:1px; }
+  input[type=text] { padding:6px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; width:7em; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:10px 0 0; }
+  button { font:inherit; font-weight:600; padding:10px 18px; border-radius:8px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; min-height:44px; }
+  button.sub { background:#fff; color:var(--accent); }
+  button:hover { filter:brightness(.95); }
+  .note { color:var(--sub); font-size:.88rem; margin:6px 0 0; }
+  .warn { background:#fff4e5; border:1px solid #f3c58b; color:#7a3d06; border-radius:8px; padding:10px 12px; margin:10px 0 0; font-size:.92rem; }
+  .warn ul { margin:4px 0 0 1.2em; padding:0; }
+  .okmsg { color:var(--ok); font-weight:600; font-size:.92rem; margin-left:6px; }
+  table { border-collapse:collapse; width:100%; margin-top:8px; font-size:.92rem; }
+  th, td { border:1px solid var(--line); padding:4px 8px; text-align:left; }
+  th { background:#eef2f6; }
+  details { margin-top:10px; }
+  summary { cursor:pointer; font-weight:600; }
+  .box { background:#fff; border:2px solid #e0b25a; border-radius:10px; padding:14px 16px; margin:16px 0; font-size:.93rem; }
+  .box h2 { font-size:1rem; }
+  .box ul { margin:4px 0 0 1.2em; padding:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>個人情報の置き換えツール</h1>
+  <p>AIに相談する前に、名前や連絡先を「生徒A」などの記号に置き換えます。<span class="badge">この端末の中だけで動作・通信なし</span></p>
+</header>
+<main>
+
+<div class="box">
+  <h2>先に読んでください</h2>
+  <ul>
+    <li>置き換えは<strong>完全な匿名化ではありません</strong>。あだ名、学年・学級、出来事の組み合わせで、誰か分かることがあります。</li>
+    <li>AIに入れてよい内容かどうかは、<strong>学校・教育委員会の決まりが先</strong>です。このツールはその代わりにはなりません。</li>
+    <li>置き換えの表(誰が何の記号か)は、このページを閉じる・再読み込みすると消えます。保存はしません。</li>
+  </ul>
+</div>
+
+<section>
+  <h2><span class="n">1</span>名簿を貼る(置き換えたい名前)</h2>
+  <label for="roster">1行に1人。姓と名はスペースで区切ってください。</label>
+  <textarea id="roster" placeholder="例)&#10;山田 太郎&#10;鈴木 花子&#10;佐藤 健"></textarea>
+  <div class="row">
+    <label for="prefix">記号の頭の文字</label>
+    <input type="text" id="prefix" value="生徒">
+    <label><input type="checkbox" id="partial" checked> 姓だけ・名だけも置き換える</label>
+    <button class="sub" id="sample" type="button">見本を入れる(架空の名前)</button>
+  </div>
+  <p class="note">置き換えたい人だけ貼れば十分です。同じ姓・同じ名の人が複数いる場合、姓だけ・名だけの置き換えは自動でやめ、注意を出します。</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>AIに送る前の文章を貼る</h2>
+  <label for="src">元の文章</label>
+  <textarea id="src" placeholder="例)山田 太郎さんは最近、授業中に…"></textarea>
+  <div class="row">
+    <label><input type="checkbox" id="auto" checked> 電話番号・メール・郵便番号も自動で置き換える</label>
+  </div>
+  <div class="row"><button id="go" type="button">置き換える</button></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>置き換え後(これをAIに貼る)</h2>
+  <textarea id="out" readonly placeholder="ここに結果が出ます"></textarea>
+  <div class="row">
+    <button id="copy" type="button">コピーする</button><span id="copied" class="okmsg"></span>
+  </div>
+  <div id="warns"></div>
+  <details>
+    <summary>置き換えの一覧を見る</summary>
+    <table><thead><tr><th>元の語</th><th>置き換え後</th><th>回数</th></tr></thead><tbody id="tbody"></tbody></table>
+  </details>
+</section>
+
+<section>
+  <h2><span class="n">4</span>AIの返事を元に戻す</h2>
+  <label for="ans">AIの返事を貼る</label>
+  <textarea id="ans" placeholder="例)生徒Aさんには、まず…"></textarea>
+  <div class="row"><button id="back" type="button">元に戻す</button><span id="backmsg" class="note"></span></div>
+  <label for="ansOut" style="display:block;margin-top:10px">元に戻した文章</label>
+  <textarea id="ansOut" readonly></textarea>
+  <div class="row"><button id="copy2" type="button">コピーする</button><span id="copied2" class="okmsg"></span></div>
+  <p class="note">元に戻すと実名が入ります。保存先・共有先は、学校の決まりに従ってください。</p>
+</section>
+
+<section>
+  <h2>後片付け</h2>
+  <button class="sub" id="wipe" type="button">名簿・文章・置き換えの表をすべて消す</button>
+</section>
+
+</main>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var entries = [];
+
+  function letters(i){
+    var s = ""; i = i + 1;
+    while (i > 0) { var r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+  function esc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function rosterLines(){
+    return $("roster").value.split(/\r?\n/).map(function(l){ return l.trim(); }).filter(Boolean);
+  }
+
+  function buildFromRoster(){
+    var prefix = $("prefix").value || "生徒";
+    var partial = $("partial").checked;
+    var people = [], seen = {};
+    rosterLines().forEach(function(l){
+      if (seen[l]) return; seen[l] = 1;
+      people.push({ line:l, parts:l.split(/[\s\u3000]+/).filter(Boolean) });
+    });
+    var surCount = {}, givCount = {};
+    people.forEach(function(p){
+      if (p.parts.length >= 2) {
+        var s = p.parts[0], g = p.parts.slice(1).join("");
+        surCount[s] = (surCount[s]||0)+1; givCount[g] = (givCount[g]||0)+1;
+      }
+    });
+    var list = [], notes = [], skipped = [];
+    people.forEach(function(p, i){
+      var tag = prefix + letters(i);
+      var full = p.parts.join("");
+      list.push({ src:p.line, label:tag, restore:full });
+      if (p.parts.length >= 2) {
+        var s = p.parts[0], g = p.parts.slice(1).join("");
+        list.push({ src:full, label:tag, restore:full });
+        if (partial) {
+          if (surCount[s] > 1) skipped.push(s);
+          else if (s.length >= 2) list.push({ src:s, label:tag+"姓", restore:s });
+          if (givCount[g] > 1) skipped.push(g);
+          else if (g.length >= 2) list.push({ src:g, label:tag+"名", restore:g });
+        }
+      }
+    });
+    if (skipped.length) {
+      var uniq = skipped.filter(function(v,i,a){ return a.indexOf(v)===i; });
+      notes.push("同じ姓または名が複数いるため、次の語は単独では置き換えていません:" + uniq.join("、") + "。文中に単独で出てくる場合は、手で直してください。");
+    }
+    return { list:list, notes:notes };
+  }
+
+  var AUTO = [
+    { name:"電話番号", re:/(?<![\d-])0\d{1,4}[-ー−‐]\d{1,4}[-ー−‐]\d{3,4}(?![\d-])/g },
+    { name:"メール", re:/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g },
+    { name:"郵便番号", re:/(?<![\d-])〒?\d{3}[-ー−‐]\d{4}(?![\d-])/g }
+  ];
+
+  function doReplace(){
+    var text = $("src").value;
+    var built = buildFromRoster();
+    var map = {};
+    built.list.forEach(function(e){
+      if (!map[e.src]) map[e.src] = { label:e.label, count:0, restore:e.restore, src:e.src };
+    });
+    if ($("auto").checked) {
+      AUTO.forEach(function(a){
+        var n = 0, found = {};
+        (text.match(a.re) || []).forEach(function(m){ if (!found[m]) { n++; found[m] = a.name + n; } });
+        Object.keys(found).forEach(function(m){
+          if (!map[m]) map[m] = { label:"【"+found[m]+"】", count:0, restore:m, src:m };
+        });
+      });
+    }
+    var keys = Object.keys(map).sort(function(a,b){ return b.length - a.length; });
+    var out = text;
+    if (keys.length) {
+      var re = new RegExp(keys.map(esc).join("|"), "g");
+      out = text.replace(re, function(m){ map[m].count++; return map[m].label; });
+    }
+    $("out").value = out;
+
+    entries = keys.map(function(k){ return map[k]; });
+    var tb = $("tbody"); tb.textContent = "";
+    entries.forEach(function(e){
+      var tr = document.createElement("tr");
+      [e.src, e.label, String(e.count)].forEach(function(v){
+        var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+
+    var w = built.notes.slice();
+    var left = [];
+    rosterLines().forEach(function(l){
+      l.split(/[\s\u3000]+/).filter(Boolean).forEach(function(t){
+        if (out.indexOf(t) >= 0 && left.indexOf(t) < 0) left.push(t);
+      });
+    });
+    if (left.length) w.push("置き換え後の文章に、名簿の語がまだ残っています:" + left.join("、") + "。(1文字だけの名前や、同じ姓・名の人がいる場合に起こります。手で直してください。)");
+    if (!entries.length) w.push("置き換える語がありませんでした。名簿を貼ったか、文章に名前が含まれているか確認してください。");
+    w.push("名前以外(あだ名、学年・学級、出来事の特徴、家庭の事情など)は置き換わりません。読み返して、誰か分かる書き方が残っていないか確認してください。");
+    var box = $("warns"); box.textContent = "";
+    var div = document.createElement("div"); div.className = "warn";
+    var head = document.createElement("strong"); head.textContent = "確認してください";
+    var ul = document.createElement("ul");
+    w.forEach(function(t){ var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    div.appendChild(head); div.appendChild(ul); box.appendChild(div);
+    $("out").scrollIntoView({ behavior:"smooth", block:"center" });
+  }
+
+  function doBack(){
+    var text = $("ans").value;
+    var labelMap = {};
+    entries.forEach(function(e){ labelMap[e.label] = e.restore; });
+    var keys = Object.keys(labelMap).sort(function(a,b){ return b.length - a.length; });
+    if (!keys.length) { $("ansOut").value = text; $("backmsg").textContent = "置き換えの表がありません。先に「置き換える」を実行してください。"; return; }
+    $("backmsg").textContent = "";
+    var re = new RegExp(keys.map(esc).join("|"), "g");
+    $("ansOut").value = text.replace(re, function(m){ return labelMap[m]; });
+  }
+
+  function copyFrom(id, msgId){
+    var el = $(id);
+    if (!el.value) return;
+    var done = function(){ $(msgId).textContent = "コピーしました"; setTimeout(function(){ $(msgId).textContent = ""; }, 2500); };
+    var fallback = function(){
+      el.select();
+      try { document.execCommand("copy"); done(); }
+      catch(e) { $(msgId).textContent = "コピーできませんでした。選択して手でコピーしてください"; }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(done, fallback);
+    else fallback();
+  }
+
+  $("go").addEventListener("click", doReplace);
+  $("back").addEventListener("click", doBack);
+  $("copy").addEventListener("click", function(){ copyFrom("out","copied"); });
+  $("copy2").addEventListener("click", function(){ copyFrom("ansOut","copied2"); });
+  $("sample").addEventListener("click", function(){
+    $("roster").value = "山田 太郎\n鈴木 花子\n佐藤 健\n高橋 美咲";
+    $("src").value = "山田 太郎さんは、最近授業中にぼんやりしていることが増えました。鈴木さんと話す時は笑顔です。保護者の山田様(電話 090-1234-5678、メール sample@example.com)から相談がありました。";
+  });
+  $("wipe").addEventListener("click", function(){
+    ["roster","src","out","ans","ansOut"].forEach(function(id){ $(id).value = ""; });
+    entries = []; $("tbody").textContent = ""; $("warns").textContent = ""; $("backmsg").textContent = "";
+  });
+})();
+</script>
+</body>
+</html>
