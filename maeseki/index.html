@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>席替えの「前の席」チェックツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:18px 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+textarea{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:100%;line-height:1.6;resize:vertical;font-family:ui-monospace,Menlo,monospace}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em;white-space:pre-line}
+#boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+#boxes b{display:block;margin-bottom:4px}
+#result{margin-top:10px}
+#verdict{background:#fff;border:3px solid #b3261e;border-radius:16px;padding:12px 18px;text-align:center;font-size:1.3rem;font-weight:800;color:#b3261e}
+#verdict.ok{border-color:#2e9b57;color:#1b6e3c}
+.list{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.list .t{font-weight:700;min-width:12em}
+.chip{background:#fff;border:2px solid #ccd;border-radius:10px;padding:4px 12px;font-weight:800}
+.chip.same{border-color:#e5534b;background:#fdeceb}
+.chip.near{border-color:#e8a33d;background:#fff3cf}
+.chip.fb{border-color:#4a86c8;background:#e8f1fb}
+#front{margin-top:6px;font-size:.9rem;color:#555}
+#seats{display:inline-grid;gap:6px;margin:8px 0}
+.seat{min-width:3.2em;height:3.2em;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;border:2px solid #ccd;border-radius:10px;background:#fff}
+.seat.empty{background:#f0f0f0;border-style:dashed;color:#aaa}
+.seat.same{background:#e5534b;border-color:#b3261e;color:#fff}
+.seat.near{background:#f7b955;border-color:#c98410}
+.seat.fb{background:#cfe2f7;border-color:#4a86c8}
+.legend{font-size:.85rem;color:#555;margin:4px 0}
+@media print{.row,.note,.badge,#msg,#boxes{display:none}#app{padding:0}h1{font-size:1.1rem}}
+</style></head><body>
+<div id="app">
+  <h1>席替えの「前の席」チェックツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">名前は使わず、出席番号だけで、席替えの前と後の座席表を比べます。同じ席のままの人や、前の席の近くに座る人が分かります。</p>
+  <p class="note">座席表は、1行が1列分の横の並びです。1行目が教室の前(黒板側)になります。席のない場所は、0 か - を入れてください。番号は、スペースかカンマで区切ります。</p>
+  <div class="row"><button id="sample" type="button">例を入れる</button></div>
+  <div id="boxes">
+    <div><b>前の座席表(席替えの前)</b><textarea id="prev" rows="6" placeholder="例&#10;1 2 3 4 5&#10;6 7 8 9 10"></textarea></div>
+    <div><b>今回の座席表(席替えの後)</b><textarea id="next" rows="6" placeholder="例&#10;1 7 12 5 3&#10;2 6 9 14 8"></textarea></div>
+  </div>
+  <div class="row">
+    <button id="go" class="main" type="button">チェックする</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <div id="msg"></div>
+  <div id="result" style="display:none">
+    <div id="verdict"></div>
+    <h2>見つかった人</h2>
+    <div id="lists"></div>
+    <h2>今回の座席表(色つき)</h2>
+    <div class="legend">赤は前と同じ席、オレンジは前の席のすぐ隣(上下・左右・ななめ)、青は前列か後ろ列が続いている席です。</div>
+    <div id="seats"></div>
+    <div id="front">▲ 教室の前(黒板)</div>
+  </div>
+  <p class="note">入力と結果は、ページを閉じたり読み込み直したりすると消えます(保存しません)。どちらか片方にしかない番号は、比べません。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function toHalf(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}).replace(/[ー−－―]/g,'-')}
+  function parse(text,label,errs){
+    var rows=[],seen={},w=0;
+    text.split(/\n/).forEach(function(line){
+      var toks=toHalf(line).split(/[,、\s]+/).filter(function(s){return s!==''});
+      if(!toks.length)return;
+      var r=toks.map(function(s){
+        if(s==='-'||s==='0'||s==='・')return 0;
+        if(!/^\d+$/.test(s)){errs.push(label+':「'+s+'」は番号ではありません');return 0}
+        var v=parseInt(s,10);
+        if(seen[v]){errs.push(label+':'+v+'番が2回出ています');return 0}
+        seen[v]=true; return v;
+      });
+      if(r.length>w)w=r.length; rows.push(r);
+    });
+    rows.forEach(function(r){while(r.length<w)r.push(0)});
+    return {rows:rows,w:w};
+  }
+  function find(g){var m={};g.rows.forEach(function(r,i){r.forEach(function(v,j){if(v)m[v]=[i,j]})});return m}
+  function check(){
+    var errs=[], a=parse($('prev').value,'前の座席表',errs), b=parse($('next').value,'今回の座席表',errs);
+    $('msg').textContent=errs.slice(0,6).join('\n')+(errs.length>6?'\nほか'+(errs.length-6)+'件':'');
+    if(errs.length){$('result').style.display='none';return}
+    if(!a.rows.length||!b.rows.length){$('msg').textContent='前と今回の座席表を、両方入れてください';$('result').style.display='none';return}
+    if(a.rows.length!==b.rows.length||a.w!==b.w){$('msg').textContent='前と今回で、行の数と、1行の席の数を、同じにしてください(前は'+a.rows.length+'行×'+a.w+'席、今回は'+b.rows.length+'行×'+b.w+'席)';$('result').style.display='none';return}
+    var pa=find(a), pb=find(b), R=b.rows.length, same=[],near=[],fr=[],bk=[],st={};
+    Object.keys(pb).map(Number).sort(function(x,y){return x-y}).forEach(function(n){
+      if(!pa[n])return;
+      var p=pa[n], q=pb[n], dr=Math.abs(p[0]-q[0]), dc=Math.abs(p[1]-q[1]);
+      if(dr===0&&dc===0){same.push(n);st[n]='same'}
+      else if(dr<=1&&dc<=1){near.push(n);st[n]='near'}
+      if(p[0]===0&&q[0]===0&&R>1){fr.push(n);if(!st[n])st[n]='fb'}
+      if(p[0]===R-1&&q[0]===R-1&&R>1){bk.push(n);if(!st[n])st[n]='fb'}
+    });
+    $('result').style.display='block';
+    var v=$('verdict'), tot=same.length+near.length;
+    if(tot){v.className='';v.textContent='前の席のままか、すぐ隣の人が、'+tot+'人います'}
+    else{v.className='ok';v.textContent='前の席のままの人は、いません'}
+    var L=$('lists'); L.innerHTML='';
+    [['前と同じ席のまま',same,'same'],['前の席のすぐ隣に移った',near,'near'],['前列(1行目)が続いた',fr,'fb'],['後ろ列(最後の行)が続いた',bk,'fb']].forEach(function(x){
+      var d=document.createElement('div'); d.className='list';
+      var t=document.createElement('span'); t.className='t'; t.textContent=x[0]+'('+x[1].length+'人)'; d.appendChild(t);
+      if(!x[1].length){var n=document.createElement('span');n.textContent='なし';d.appendChild(n)}
+      x[1].forEach(function(k){var c=document.createElement('span');c.className='chip '+x[2];c.textContent=k+'番';d.appendChild(c)});
+      L.appendChild(d);
+    });
+    var S=$('seats'); S.innerHTML=''; S.style.gridTemplateColumns='repeat('+b.w+',auto)';
+    b.rows.forEach(function(r){r.forEach(function(n){
+      var d=document.createElement('div'); d.className='seat'+(n?(st[n]?' '+st[n]:''):' empty'); d.textContent=n?n:'−'; S.appendChild(d);
+    })});
+  }
+  $('sample').addEventListener('click',function(){
+    $('prev').value='1 2 3 4 5\n6 7 8 9 10\n11 12 13 14 15\n16 17 18 19 20';
+    $('next').value='1 7 12 5 3\n2 6 9 14 8\n17 10 13 15 4\n18 11 16 19 20';
+    $('msg').textContent=''; check();
+  });
+  $('go').addEventListener('click',check);
+  $('print').addEventListener('click',function(){window.print()});
+})();
+</script>
+</body></html>
