@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ストップウォッチ&ラップツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input[type=number]{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:5em}
+button{font:inherit;font-size:1.15rem;font-weight:700;padding:12px 22px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+button.stop{background:#b3261e;border-color:#b3261e;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em}
+#disp{background:#fff;border:3px solid #1d5fa8;border-radius:16px;padding:10px 18px;margin:12px 0;text-align:center;font-family:"SF Mono","Menlo","Consolas",monospace;font-size:5rem;font-weight:800;line-height:1.3;letter-spacing:.02em}
+#disp.run{border-color:#2e9b57}
+#laps{margin:12px 0;display:flex;flex-direction:column;gap:6px}
+.l{display:flex;gap:12px;align-items:center;background:#fff;border:2px solid #ccd;border-radius:10px;padding:6px 14px;font-size:1.1rem}
+.l .no{width:3.2em;color:#555;font-weight:700}
+.l .who{width:3.6em;color:#1d5fa8;font-weight:800}
+.l .sp{font-family:"SF Mono","Menlo","Consolas",monospace;font-weight:800;font-size:1.3rem;width:6.5em}
+.l .tt{font-family:"SF Mono","Menlo","Consolas",monospace;color:#555}
+.l .tag{margin-left:auto;font-size:.85rem;font-weight:800;padding:2px 10px;border-radius:999px}
+.l.best{border-color:#2e9b57;background:#e6f4ea}
+.l.best .tag{background:#2e9b57;color:#fff}
+.l.worst{border-color:#b3261e;background:#fdecea}
+.l.worst .tag{background:#b3261e;color:#fff}
+@media print{.row,.note,.badge,#msg{display:none}#app{padding:0}h1{font-size:1.1rem}#disp{font-size:3rem}.l{break-inside:avoid}}
+</style></head><body>
+<div id="app">
+  <h1>ストップウォッチ&ラップツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">かかった時間を測ります。「ラップ」を押すと、そこまでの区間の時間が記録されます。名前は使わず、出席番号だけで記録できます。</p>
+  <div id="disp">00:00.00</div>
+  <div class="row">
+    <button class="main" id="start" type="button">スタート</button>
+    <button id="lap" type="button">ラップ</button>
+    <button id="reset" type="button">リセット</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <div class="row">
+    <label>いま測る人の番号(空でもOK) <input type="number" id="num" min="1" max="99"></label>
+    <label><input type="checkbox" id="auto" checked> ラップのたびに番号をひとつ進める</label>
+  </div>
+  <div id="msg"></div>
+  <div id="laps"></div>
+  <p class="note">記録は、ページを閉じたり読み込み直したりすると消えます(保存しません)。ラップは100個まで記録できます。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var running=false, t0=0, acc=0, lastTotal=0, laps=[];
+  function now(){ return performance.now() }
+  function elapsed(){ return acc+(running?now()-t0:0) }
+  function fmt(ms){
+    ms=Math.max(0,Math.floor(ms/10)); var cs=ms%100, s=Math.floor(ms/100)%60, m=Math.floor(ms/6000);
+    return (m<10?'0':'')+m+':'+(s<10?'0':'')+s+'.'+(cs<10?'0':'')+cs;
+  }
+  function pad(n){return n}
+  function toHalf(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)})}
+  function update(){ $('disp').textContent=fmt(elapsed()) }
+  function setBtn(){
+    var b=$('start');
+    if(running){ b.textContent='ストップ'; b.className='stop' }
+    else { b.textContent=(acc>0?'再開':'スタート'); b.className='main' }
+    $('disp').className=running?'run':'';
+  }
+  function drawLaps(){
+    var box=$('laps'); box.innerHTML='';
+    var best=-1,worst=-1;
+    if(laps.length>=2){
+      var mn=Infinity,mx=-Infinity;
+      laps.forEach(function(l,i){ if(l.split<mn){mn=l.split;best=i} if(l.split>mx){mx=l.split;worst=i} });
+      if(mn===mx){ best=-1; worst=-1 }
+    }
+    for(var i=laps.length-1;i>=0;i--){
+      var l=laps[i], d=document.createElement('div'); d.className='l'+(i===best?' best':(i===worst?' worst':''));
+      var a=document.createElement('span'); a.className='no'; a.textContent=(i+1)+'回目';
+      var w=document.createElement('span'); w.className='who'; w.textContent=l.num?l.num+'番':'';
+      var s=document.createElement('span'); s.className='sp'; s.textContent=fmt(l.split);
+      var t=document.createElement('span'); t.className='tt'; t.textContent='合計 '+fmt(l.total);
+      d.appendChild(a); d.appendChild(w); d.appendChild(s); d.appendChild(t);
+      if(i===best||i===worst){ var g=document.createElement('span'); g.className='tag'; g.textContent=(i===best?'いちばん短い':'いちばん長い'); d.appendChild(g) }
+      box.appendChild(d);
+    }
+  }
+  $('start').addEventListener('click',function(){
+    $('msg').textContent='';
+    if(running){ acc+=now()-t0; running=false }
+    else { t0=now(); running=true }
+    setBtn(); update();
+  });
+  $('lap').addEventListener('click',function(){
+    if(!running){ $('msg').textContent='スタートしてから、ラップを押してください'; return }
+    if(laps.length>=100){ $('msg').textContent='ラップは100個までです'; return }
+    $('msg').textContent='';
+    var tot=elapsed(), nv=parseInt(toHalf($('num').value),10), num=(nv>=1&&nv<=99)?nv:0;
+    laps.push({num:num,split:tot-lastTotal,total:tot}); lastTotal=tot;
+    if(num&&$('auto').checked) $('num').value=num+1;
+    drawLaps();
+  });
+  $('reset').addEventListener('click',function(){
+    running=false; acc=0; t0=0; lastTotal=0; laps=[]; $('msg').textContent=''; setBtn(); update(); drawLaps();
+  });
+  $('print').addEventListener('click',function(){window.print()});
+  setInterval(update,30); setBtn(); update();
+})();
+</script>
+</body></html>
