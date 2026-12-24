@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>発表順決めツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px}
+input[type=number]{width:5em}
+input[type=text]{width:12em}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em}
+#count{font-size:1rem;color:#555;min-height:1.4em}
+#order{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:12px 0}
+.it{background:#fff;border:2px solid #ccd;border-radius:12px;padding:8px 10px;text-align:center;cursor:pointer;font:inherit;color:#222}
+.it .o{display:block;font-size:.85rem;color:#1d5fa8;font-weight:700}
+.it .v{display:block;font-size:1.8rem;font-weight:800;line-height:1.2}
+.it.done{background:#eee;border-color:#ccc;color:#999}
+.it.done .o{color:#999}
+.it.done .v{text-decoration:line-through}
+@media print{.row,.note,.badge,#msg{display:none}#app{padding:0}h1{font-size:1.1rem}.it{break-inside:avoid}}
+</style></head><body>
+<div id="app">
+  <h1>発表順決めツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">名前は使わず、出席番号だけで発表の順番を決めます。発表が終わった番号は、押すと「済み」の印がつきます。</p>
+  <div class="row">
+    <label>人数 <input type="number" id="n" min="1" max="60" value="30"></label>
+    <label>欠席の番号 <input type="text" id="absent" placeholder="例 3,15"></label>
+  </div>
+  <div class="row">
+    <button class="main" id="go" type="button">順番を決める</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <div id="msg"></div>
+  <div id="count"></div>
+  <div id="order"></div>
+  <p class="note">「順番を決める」を押すたびに、新しく決め直します(済みの印も消えます)。結果は、ページを閉じたり読み込み直したりすると消えます(保存しません)。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var list=[], done=[];
+  function parseAbsent(n){
+    var out={}; ($('absent').value||'').split(/[,、\s]+/).forEach(function(s){
+      var v=parseInt(s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}),10);
+      if(v>=1&&v<=n) out[v]=true;
+    }); return out;
+  }
+  function render(){
+    var box=$('order'); box.innerHTML='';
+    var k=0;
+    list.forEach(function(v,i){
+      var b=document.createElement('button'); b.type='button'; b.className='it'+(done[i]?' done':'');
+      var o=document.createElement('span'); o.className='o'; o.textContent=(i+1)+'番目'+(done[i]?'(済み)':'');
+      var n=document.createElement('span'); n.className='v'; n.textContent=v;
+      b.appendChild(o); b.appendChild(n);
+      b.addEventListener('click',function(){done[i]=!done[i];render()});
+      box.appendChild(b); if(done[i]) k++;
+    });
+    $('count').textContent=list.length?('発表が終わった人 '+k+' / '+list.length+'人'+(k===list.length?'(全員終わりました)':'')):'';
+  }
+  function go(){
+    var n=parseInt($('n').value,10); if(!(n>=1&&n<=60)){n=30;$('n').value=30}
+    var ab=parseAbsent(n); list=[]; done=[]; $('msg').textContent='';
+    for(var i=1;i<=n;i++){ if(!ab[i]) list.push(i) }
+    if(list.length===0){ $('msg').textContent='順番を決める番号がありません'; render(); return }
+    for(var k=list.length-1;k>0;k--){ var j=Math.floor(Math.random()*(k+1)); var t=list[k]; list[k]=list[j]; list[j]=t }
+    list.forEach(function(){done.push(false)});
+    render();
+  }
+  $('go').addEventListener('click',go);
+  $('print').addEventListener('click',function(){window.print()});
+})();
+</script>
+</body></html>
