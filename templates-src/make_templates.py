@@ -501,6 +501,139 @@ def interview():
     wb.save(OUT / "面談の準備と記録.xlsx")
 
 
+# ---------------------------------------------------------------- 連絡文の定型文集
+def message():
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "定型文"
+    put(ws, "A1", "連絡文の定型文集(例)", TITLE)
+    put(ws, "A2", "固定の文はそのまま、毎回変える所だけ 【 】 で囲んでおきます。")
+    head(ws, 4, ["場面", "件名", "本文(差し替える所は【 】)", "差し替える所の数"])
+    rows = [
+        ("行事のお知らせ", "【行事名】のお知らせ",
+         "いつもお世話になっております。\n【行事名】を【月日】【時刻】から【場所】で行います。\n持ち物は【持ち物】です。\nご不明な点は、学校までご連絡ください。"),
+        ("提出物のお願い", "【提出物名】の提出について",
+         "【提出物名】の提出期限は【月日】です。\nまだ提出していない場合は、【月日】までに【提出先】へお願いします。"),
+        ("欠席・遅刻の確認", "【月日】のご連絡について",
+         "【月日】の【欠席・遅刻】について、確認のご連絡です。\n理由や、登校の予定をお知らせください。"),
+        ("面談の日程調整", "面談の日程について",
+         "面談を【月日】の【時間帯】で考えています。\n都合が合わない場合は、【月日】までに、希望の日時をお知らせください。"),
+        ("お礼", "【内容】のお礼",
+         "【内容】につきまして、ご協力ありがとうございました。\n【ひとこと】"),
+    ]
+    for i in range(15):
+        r = 5 + i
+        if i < len(rows):
+            ws[f"A{r}"], ws[f"B{r}"], ws[f"C{r}"] = rows[i]
+        ws[f"D{r}"] = f'=IF(C{r}="","",LEN(C{r})-LEN(SUBSTITUTE(C{r},"【","")))'
+        for col in "ABC":
+            ws[f"{col}{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+    box(ws, "A4:D19")
+    center(ws, "D5:D19")
+    widths(ws, [16, 26, 60, 10])
+    ws.freeze_panes = "A5"
+
+    c = wb.create_sheet("送る前の確認")
+    put(c, "A1", "送る前の確認", TITLE)
+    put(c, "A3", "下書きをここに貼る", BOLD)
+    c["A4"] = "例:【行事名】を3月5日10時から体育館で行います。"
+    c["A4"].alignment = Alignment(wrap_text=True, vertical="top")
+    c.row_dimensions[4].height = 90
+    put(c, "A6", "差し替えが残っていないか", BOLD)
+    c["A7"] = '=IF(A4="","",IF(ISNUMBER(SEARCH("【",A4)),"【 】が残っています。差し替えてください","OK:【 】は残っていません"))'
+    c.conditional_formatting.add("A7", FormulaRule(formula=['ISNUMBER(SEARCH("【",$A$4))'], fill=RED))
+    c.conditional_formatting.add("A7", FormulaRule(formula=['LEFT($A$7,2)="OK"'], fill=GREEN))
+    head(c, 9, ["送る前の確認", "○"])
+    checks = ["宛先は、最後に入れた", "日付・時刻・場所を、もとの資料と見比べた",
+              "名前と敬称を確認した", "声に出して一度読み返した",
+              "必要なら管理職や学年の先生に見てもらった"]
+    for i, t in enumerate(checks):
+        c[f"A{10 + i}"] = t
+    box(c, "A9:B14")
+    center(c, "B10:B14")
+    maru_list(c, "B10:B14")
+    c.conditional_formatting.add(
+        "A10:B14", FormulaRule(formula=['$B10="○"'], fill=GREEN, font=Font(color="777777")))
+    c["A16"], c["B16"] = "確認できた数", '=COUNTIF(B10:B14,"○")'
+    c["A17"], c["B17"] = "あと", "=COUNTA(A10:A14)-B16"
+    widths(c, [60, 8])
+    howto(wb, [
+        "連絡文の定型文集の使い方",
+        "1. 「定型文」シートに、よく書く連絡文を、場面ごとに書きます。毎回変える所は 【 】 で囲みます。",
+        "2. 使うときは、定型文をコピーして、【 】の中を実際の内容に差し替えます。右の「差し替える所の数」で、直す箇所の数が分かります。",
+        "3. 「送る前の確認」シートに下書きを貼ると、【 】が残っていないかを確かめられます。残っていると赤になります。",
+        "4. 確認の項目に ○ を付けて、送る前の習慣にします。宛先は最後に入れると、誤送信を防げます。",
+        "※ 氏名・連絡先・生徒の個人情報は、定型文に書かず、送るときに入れてください。",
+        "※ 本文はすべてダミーです。学校の決まりや文面に合わせて書き換えてください。",
+    ])
+    wb.save(OUT / "連絡文の定型文集.xlsx")
+
+
+# ---------------------------------------------------------------- 週次レビュー(金曜15分)
+def weekly():
+    from datetime import date
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "週の記録"
+    put(ws, "A1", "週次レビュー(金曜15分)(例)", TITLE)
+    head(ws, 3, ["週の金曜", "できたこと", "積み残し(件数)", "気づき", "来週の山場", "月曜の最初にやること"])
+    log = [
+        (date(2027, 1, 8), "小テストの採点と返却", 2, "プリントの印刷は前日までに", "単元テスト", "テスト範囲の確認"),
+        (date(2027, 1, 15), "提出物の点検", 1, "返却を先延ばしにしない", "面談週間", "面談の資料を並べる"),
+        (date(2027, 1, 22), "面談の記録を整理", 3, "会議の前に5分で資料を確認", "学年会議", "議題の確認"),
+    ]
+    for i in range(30):
+        r = 4 + i
+        if i < len(log):
+            for col, v in zip("ABCDEF", log[i]):
+                ws[f"{col}{r}"] = v
+        ws[f"A{r}"].number_format = "m/d"
+        for col in "BDEF":
+            ws[f"{col}{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+    box(ws, "A3:F33")
+    center(ws, "A4:A33")
+    center(ws, "C4:C33")
+    ws.conditional_formatting.add("C4:C33", FormulaRule(formula=['AND(C4<>"",C4>=3)'], fill=RED))
+    put(ws, "H3", "集計", BOLD)
+    ws["H4"], ws["I4"] = "記録した週", "=COUNT(A4:A33)"
+    ws["H5"], ws["I5"] = "積み残しの合計", "=SUM(C4:C33)"
+    ws["H6"], ws["I6"] = "1週あたりの積み残し", '=IF(I4=0,"",ROUND(I5/I4,1))'
+    ws["H7"], ws["I7"] = "積み残し3件以上の週", '=COUNTIF(C4:C33,">=3")'
+    widths(ws, [10, 24, 12, 24, 16, 24, 3, 20, 8])
+    ws.freeze_panes = "B4"
+
+    t = wb.create_sheet("15分の使い方")
+    put(t, "A1", "金曜15分の使い方(例)", TITLE)
+    head(t, 3, ["順", "やること", "分", "問いかけ"])
+    steps = [
+        (1, "振り返る", 5, "できたことは何か。積み残しは何件か。"),
+        (2, "見通す", 5, "来週の山場と締切は。会議や行事は。"),
+        (3, "決めておく", 5, "月曜の最初にやることを3つ決める。"),
+    ]
+    for i, row in enumerate(steps):
+        for col, v in zip("ABCD", row):
+            t[f"{col}{4 + i}"] = v
+    t["B8"], t["C8"] = "合計(分)", "=SUM(C4:C6)"
+    t["D8"] = '=IF(C8=15,"OK(15分)","合計が15分になっていません")'
+    box(t, "A3:D6")
+    center(t, "A4:C8")
+    for r in range(4, 7):
+        t[f"D{r}"].alignment = Alignment(wrap_text=True, vertical="top")
+    t.conditional_formatting.add("D8", FormulaRule(formula=['$C$8<>15'], fill=RED))
+    widths(t, [6, 16, 8, 44])
+    howto(wb, [
+        "週次レビュー(金曜15分)の使い方",
+        "1. 金曜に15分だけ時間を取り、「15分の使い方」の順に進めます(振り返る5分・見通す5分・決めておく5分)。",
+        "2. 「週の記録」シートに、できたこと・積み残しの件数・気づき・来週の山場・月曜の最初にやることを短く書きます。",
+        "3. 積み残しが3件以上の週は薄い赤になります(目安です。自分に合わせて直してください)。",
+        "4. 右の集計で、記録した週の数と、積み残しの合計・平均が分かります。",
+        "5. 月曜の最初にやること(3つ)を決めておくと、週の初めに迷いにくくなります。",
+        "※ 生徒の氏名など個人情報は書かないでください。",
+        "※ 中身はすべてダミーです。",
+    ])
+    wb.save(OUT / "週次レビュー.xlsx")
+
+
 if __name__ == "__main__":
     submit()
     unit()
@@ -510,4 +643,6 @@ if __name__ == "__main__":
     grade()
     handover()
     interview()
+    message()
+    weekly()
     print("書き出し:", sorted(p.name for p in OUT.glob("*.xlsx")))
