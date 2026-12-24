@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>グループ分けの偏りチェックツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:18px 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input[type=number]{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:5em}
+textarea{font:inherit;font-size:1rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:100%;line-height:1.5;resize:vertical}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em;white-space:pre-line}
+#rounds{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.round b{display:block;margin-bottom:4px}
+#result{margin-top:10px}
+#verdict{background:#fff;border:3px solid #b3261e;border-radius:16px;padding:12px 18px;text-align:center;font-size:1.3rem;font-weight:800}
+#verdict.ok{border-color:#2e9b57;color:#1b6e3c}
+#verdict.ng{color:#b3261e}
+#stat{color:#555;margin:8px 0;font-weight:700}
+#pairs{display:flex;flex-wrap:wrap;gap:8px}
+.pair{background:#fff;border:2px solid #e8a33d;border-radius:10px;padding:6px 12px;font-weight:700}
+.pair.hi{border-color:#b3261e;background:#fdeceb}
+.mwrap{overflow-x:auto}
+table{border-collapse:collapse;font-size:.85rem}
+th,td{border:1px solid #ccd;min-width:2em;height:2em;text-align:center;padding:0 3px}
+th{background:#eef2f7}
+td.d{background:#ddd}
+td.c1{background:#fff3cf}
+td.c2{background:#f7b955;font-weight:700}
+td.c3{background:#e5534b;color:#fff;font-weight:700}
+.legend{font-size:.85rem;color:#555;margin:6px 0}
+@media print{.row,.note,.badge,#msg,#rounds,.legend.hide{display:none}#app{padding:0}h1{font-size:1.1rem}}
+</style></head><body>
+<div id="app">
+  <h1>グループ分けの偏りチェックツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">名前は使わず、出席番号だけで、班分けの結果を確認します。何回か分の班分けを入れると、同じ人どうしが何回も同じ班になっていないかが分かります。</p>
+  <div class="row">
+    <label>人数 <input type="number" id="n" min="2" max="60" value="12"></label>
+    <button id="add" type="button">回を増やす</button>
+    <button id="del" type="button">最後の回を消す</button>
+    <button id="sample" type="button">例を入れる</button>
+  </div>
+  <p class="note">1行が1つの班です。番号は、スペースかカンマで区切ります。入っていない番号は、その回は欠席として扱います。</p>
+  <div id="rounds"></div>
+  <div class="row">
+    <button id="go" class="main" type="button">チェックする</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <div id="msg"></div>
+  <div id="result" style="display:none">
+    <div id="verdict"></div>
+    <div id="stat"></div>
+    <h2>2回以上、同じ班になった組</h2>
+    <div id="pairs"></div>
+    <h2>同じ班になった回数の一覧表</h2>
+    <div class="legend">白は0回、うすい黄は1回、オレンジは2回、赤は3回以上です。</div>
+    <div class="mwrap" id="matrix"></div>
+  </div>
+  <p class="note">入力と結果は、ページを閉じたり読み込み直したりすると消えます(保存しません)。人数は2〜60人、回は10回までです。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var MAXR=10;
+  function toHalf(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)})}
+  function getN(){var n=parseInt(toHalf($('n').value),10); if(!(n>=2&&n<=60)){n=12;$('n').value=12} return n}
+  function addRound(text){
+    var box=$('rounds'); if(box.children.length>=MAXR){$('msg').textContent='回は'+MAXR+'回までです';return}
+    var d=document.createElement('div'); d.className='round';
+    var k=box.children.length+1;
+    d.innerHTML='<b>第'+k+'回</b>';
+    var t=document.createElement('textarea'); t.rows=5; t.placeholder='例\n1 2 3 4\n5 6 7 8'; t.value=text||'';
+    d.appendChild(t); box.appendChild(d);
+  }
+  function init(){ $('rounds').innerHTML=''; addRound(); addRound() }
+  function parse(text,N,k,errs){
+    var groups=[], seen={};
+    text.split(/\n/).forEach(function(line){
+      var toks=toHalf(line).split(/[,、\s]+/).filter(function(s){return s!==''});
+      if(!toks.length)return;
+      var g=[];
+      toks.forEach(function(s){
+        var v=parseInt(s,10);
+        if(!/^\d+$/.test(s)||v<1||v>N){errs.push('第'+k+'回:「'+s+'」は、1〜'+N+'の番号ではありません');return}
+        if(seen[v]){errs.push('第'+k+'回:'+v+'番が2回出ています');return}
+        seen[v]=true; g.push(v);
+      });
+      if(g.length)groups.push(g);
+    });
+    return groups;
+  }
+  function check(){
+    var N=getN(), errs=[], rounds=[];
+    var tas=$('rounds').getElementsByTagName('textarea');
+    for(var r=0;r<tas.length;r++){
+      var g=parse(tas[r].value,N,r+1,errs);
+      if(g.length)rounds.push(g);
+    }
+    $('msg').textContent=errs.slice(0,6).join('\n')+(errs.length>6?'\nほか'+(errs.length-6)+'件':'');
+    if(errs.length){$('result').style.display='none';return}
+    if(rounds.length<2){$('msg').textContent='2回分以上の班分けを入れてください';$('result').style.display='none';return}
+    var c=[],i,j; for(i=0;i<=N;i++){c.push([]);for(j=0;j<=N;j++)c[i].push(0)}
+    var appear={};
+    rounds.forEach(function(gs){gs.forEach(function(g){
+      g.forEach(function(a){appear[a]=true});
+      for(var x=0;x<g.length;x++)for(var y=x+1;y<g.length;y++){c[g[x]][g[y]]++;c[g[y]][g[x]]++}
+    })});
+    var list=[],zero=0,total=0,nums=Object.keys(appear).map(Number).sort(function(a,b){return a-b});
+    for(i=0;i<nums.length;i++)for(j=i+1;j<nums.length;j++){
+      var v=c[nums[i]][nums[j]]; total++;
+      if(v===0)zero++; if(v>=2)list.push([nums[i],nums[j],v]);
+    }
+    list.sort(function(a,b){return b[2]-a[2]||a[0]-b[0]||a[1]-b[1]});
+    $('result').style.display='block';
+    var ver=$('verdict');
+    if(list.length){ver.className='ng';ver.textContent=list.length+'組が、2回以上同じ班になっています'}
+    else{ver.className='ok';ver.textContent='2回以上同じ班になった組は、ありません'}
+    $('stat').textContent=rounds.length+'回分を調べました。一度も同じ班になっていない組は、全部で'+total+'組のうち'+zero+'組です。';
+    var p=$('pairs'); p.innerHTML='';
+    if(!list.length){p.textContent='なし'}
+    list.slice(0,60).forEach(function(t){
+      var s=document.createElement('span'); s.className='pair'+(t[2]>=3?' hi':'');
+      s.textContent=t[0]+'番と'+t[1]+'番(' +t[2]+'回)'; p.appendChild(s);
+    });
+    if(list.length>60){var m=document.createElement('span');m.textContent='ほか'+(list.length-60)+'組';p.appendChild(m)}
+    var h='<table><tr><th></th>';
+    nums.forEach(function(a){h+='<th>'+a+'</th>'}); h+='</tr>';
+    nums.forEach(function(a){
+      h+='<tr><th>'+a+'</th>';
+      nums.forEach(function(b){
+        if(a===b){h+='<td class="d"></td>';return}
+        var v=c[a][b]; h+='<td class="'+(v>=3?'c3':v===2?'c2':v===1?'c1':'')+'">'+(v||'')+'</td>';
+      });
+      h+='</tr>';
+    });
+    $('matrix').innerHTML=h+'</table>';
+  }
+  $('add').addEventListener('click',function(){$('msg').textContent='';addRound()});
+  $('del').addEventListener('click',function(){var b=$('rounds'); if(b.children.length>2)b.removeChild(b.lastChild)});
+  $('sample').addEventListener('click',function(){
+    $('n').value=12; $('rounds').innerHTML='';
+    addRound('1 2 3 4\n5 6 7 8\n9 10 11 12');
+    addRound('1 5 9 2\n3 6 10 7\n4 8 11 12');
+    addRound('1 2 7 11\n3 4 5 12\n6 8 9 10');
+    $('msg').textContent=''; check();
+  });
+  $('go').addEventListener('click',check);
+  $('print').addEventListener('click',function(){window.print()});
+  init();
+})();
+</script>
+</body></html>
