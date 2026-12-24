@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>役割決めツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input[type=text]{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:min(100%,26em)}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em}
+#result{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:12px 0}
+.c{background:#fff;border:2px solid #ccd;border-radius:14px;padding:10px 14px;text-align:center}
+.c .r{display:block;font-size:1rem;color:#1d5fa8;font-weight:700}
+.c .v{display:block;font-size:2.4rem;font-weight:800;line-height:1.2}
+.c.none{background:#f3f3f3;border-style:dashed}
+.c.none .v{font-size:1.2rem;color:#888}
+@media print{.row,.note,.badge,#msg{display:none}#app{padding:0}h1{font-size:1.1rem}.c{break-inside:avoid}}
+</style></head><body>
+<div id="app">
+  <h1>役割決めツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">名前は使わず、出席番号だけで役割を決めます。班ごとに使うこともできます。</p>
+  <div class="row"><label>メンバーの番号 <input type="text" id="members" value="5,12,18,23" placeholder="例 5,12,18,23"></label></div>
+  <div class="row"><label>役割 <input type="text" id="roles" value="司会,記録,発表,時計係" placeholder="例 司会,記録,発表"></label></div>
+  <div class="row">
+    <label><input type="checkbox" id="avoid"> 前回と同じ役割を避ける</label>
+  </div>
+  <div class="row">
+    <button class="main" id="go" type="button">役割を決める</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <div id="msg"></div>
+  <div id="result"></div>
+  <p class="note">番号や役割は、カンマ(、や空白でも可)で区切って入れます。結果は、ページを閉じたり読み込み直したりすると消えます(保存しません)。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var prev=null; // 直前の割り当て {番号:役割}
+  function toHalf(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)})}
+  function nums(){
+    var seen={},out=[]; toHalf($('members').value||'').split(/[,、\s]+/).forEach(function(s){
+      var v=parseInt(s,10); if(v>=1&&v<=99&&!seen[v]){seen[v]=1;out.push(v)} }); return out;
+  }
+  function roles(){
+    var seen={},out=[]; ($('roles').value||'').split(/[,、\s]+/).forEach(function(s){
+      s=s.trim(); if(s&&!seen[s]){seen[s]=1;out.push(s)} }); return out;
+  }
+  function shuffle(a){a=a.slice();for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=a[k];a[k]=a[j];a[j]=t}return a}
+  function assign(m,r,avoid){
+    var slots=r.slice(0,m.length); while(slots.length<m.length) slots.push(null);
+    var best=null;
+    for(var t=0;t<300;t++){
+      var s=shuffle(slots), map={}; m.forEach(function(v,i){map[v]=s[i]});
+      best=map;
+      if(!avoid||!prev) break;
+      var same=m.some(function(v){return map[v]!==null&&prev[v]===map[v]});
+      if(!same) return {map:map,ok:true};
+    }
+    return {map:best,ok:!(avoid&&prev)};
+  }
+  function go(){
+    var m=nums(), r=roles(), msg=$('msg'), box=$('result'); msg.textContent=''; box.innerHTML='';
+    if(!m.length){msg.textContent='メンバーの番号を入れてください';return}
+    if(!r.length){msg.textContent='役割を入れてください';return}
+    var note=[];
+    if(m.length>r.length) note.push('役割より人数が多いので、'+(m.length-r.length)+'人は「役割なし」になります');
+    if(r.length>m.length) note.push('人数より役割が多いので、'+(r.length-m.length)+'個の役割は使いません(毎回ランダムに選ばれます)');
+    var avoid=$('avoid').checked;
+    var pool=r;
+    if(r.length>m.length) pool=shuffle(r).slice(0,m.length);
+    var res=assign(m,pool,avoid);
+    if(avoid&&prev&&!res.ok) note.push('前回と同じ役割を完全には避けられませんでした');
+    prev=res.map;
+    m.slice().sort(function(a,b){return a-b}).forEach(function(v){
+      var role=res.map[v]; var c=document.createElement('div'); c.className='c'+(role?'':' none');
+      var a=document.createElement('span'); a.className='r'; a.textContent=role||'役割なし';
+      var b=document.createElement('span'); b.className='v'; b.textContent=v;
+      c.appendChild(a); c.appendChild(b); box.appendChild(c);
+    });
+    msg.textContent=note.join(' / ');
+  }
+  $('go').addEventListener('click',go);
+  $('print').addEventListener('click',function(){window.print()});
+})();
+</script>
+</body></html>
