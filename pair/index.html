@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ペア作りツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input[type=number],input[type=text]{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px}
+input[type=number]{width:5em}
+input[type=text]{width:12em}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em}
+#count{color:#555;min-height:1.4em}
+#result{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:12px 0}
+.p{background:#fff;border:2px solid #ccd;border-radius:14px;padding:10px 14px;text-align:center}
+.p .t{display:block;font-size:.9rem;color:#1d5fa8;font-weight:700}
+.p .v{display:block;font-size:2rem;font-weight:800;line-height:1.3}
+.p.trio{border-color:#d9a400;background:#fffbea}
+@media print{.row,.note,.badge,#msg{display:none}#app{padding:0}h1{font-size:1.1rem}.p{break-inside:avoid}}
+</style></head><body>
+<div id="app">
+  <h1>ペア作りツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">名前は使わず、出席番号だけで2人組を作ります。人数が奇数のときは、1組だけ3人組になります。</p>
+  <div class="row">
+    <label>人数 <input type="number" id="n" min="2" max="60" value="30"></label>
+    <label>欠席の番号 <input type="text" id="absent" placeholder="例 3,15"></label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="avoid"> これまでに組んだ人とは組まない</label>
+  </div>
+  <div class="row">
+    <button class="main" id="go" type="button">ペアを作る</button>
+    <button id="clear" type="button">組んだ記録を消す</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <div id="msg"></div>
+  <div id="count"></div>
+  <div id="result"></div>
+  <p class="note">「これまでに組んだ人」は、このページを開いている間の記録です。結果と記録は、ページを閉じたり読み込み直したりすると消えます(保存しません)。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var hist={}; // "小-大" -> true
+  function key(a,b){return a<b?a+'-'+b:b+'-'+a}
+  function parseAbsent(n){
+    var out={}; ($('absent').value||'').split(/[,、\s]+/).forEach(function(s){
+      var v=parseInt(s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}),10);
+      if(v>=1&&v<=n) out[v]=true;
+    }); return out;
+  }
+  function shuffle(a){a=a.slice();for(var k=a.length-1;k>0;k--){var j=Math.floor(Math.random()*(k+1));var t=a[k];a[k]=a[j];a[j]=t}return a}
+  // 並びから組を作る: 2人ずつ。奇数なら最後の組だけ3人
+  function groups(order){
+    var g=[],i=0,n=order.length;
+    while(i<n){ if(n-i===3){g.push(order.slice(i,i+3));i+=3} else {g.push(order.slice(i,i+2));i+=2} }
+    return g;
+  }
+  function pairsOf(g){var o=[];for(var i=0;i<g.length;i++)for(var j=i+1;j<g.length;j++)o.push(key(g[i],g[j]));return o}
+  function repeats(gs){var c=0;gs.forEach(function(g){pairsOf(g).forEach(function(k){if(hist[k])c++})});return c}
+  function go(){
+    var n=parseInt($('n').value,10); if(!(n>=2&&n<=60)){n=30;$('n').value=30}
+    var ab=parseAbsent(n), list=[];
+    for(var i=1;i<=n;i++){ if(!ab[i]) list.push(i) }
+    var msg=$('msg'), box=$('result'); msg.textContent=''; box.innerHTML=''; $('count').textContent='';
+    if(list.length<2){ msg.textContent='ペアを作るには、2人以上の番号が必要です'; return }
+    var avoid=$('avoid').checked, best=null, bestC=Infinity;
+    for(var t=0;t<(avoid?500:1);t++){
+      var gs=groups(shuffle(list)), c=avoid?repeats(gs):0;
+      if(c<bestC){best=gs;bestC=c} if(c===0) break;
+    }
+    var note=[];
+    if(avoid&&bestC>0) note.push('これまでに組んだ人どうしの組が、'+bestC+'か所だけ残りました(全員が組み終わった可能性があります)');
+    if(list.length%2===1) note.push('人数が奇数なので、1組だけ3人組です');
+    best.forEach(function(g){ pairsOf(g).forEach(function(k){hist[k]=true}) });
+    best.forEach(function(g,idx){
+      var d=document.createElement('div'); d.className='p'+(g.length===3?' trio':'');
+      var t=document.createElement('span'); t.className='t'; t.textContent=(idx+1)+'組'+(g.length===3?'(3人組)':'');
+      var v=document.createElement('span'); v.className='v'; v.textContent=g.slice().sort(function(a,b){return a-b}).join(' ・ ');
+      d.appendChild(t); d.appendChild(v); box.appendChild(d);
+    });
+    $('count').textContent=best.length+'組できました('+list.length+'人)';
+    msg.textContent=note.join(' / ');
+  }
+  $('go').addEventListener('click',go);
+  $('clear').addEventListener('click',function(){hist={};$('msg').textContent='組んだ記録を消しました'});
+  $('print').addEventListener('click',function(){window.print()});
+})();
+</script>
+</body></html>
