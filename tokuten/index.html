@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>得点集計ツール(班対抗)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input[type=number]{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:5em}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:12px 0}
+.t{background:#fff;border:2px solid #ccd;border-radius:14px;padding:10px 14px;text-align:center}
+.t .name{display:block;font-size:1rem;color:#1d5fa8;font-weight:700}
+.t .rank{display:inline-block;font-size:.85rem;color:#555;font-weight:700;margin-left:6px}
+.t .score{display:block;font-size:3rem;font-weight:800;line-height:1.2}
+.t.top{border-color:#d9a400;background:#fffbea}
+.t .btns{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.t .btns button{padding:8px 12px;font-size:1rem}
+.t .btns button.minus{border-color:#b3261e;color:#b3261e}
+@media print{.row,.note,.badge,#msg,.btns{display:none}#app{padding:0}h1{font-size:1.1rem}.t{break-inside:avoid}}
+</style></head><body>
+<div id="app">
+  <h1>得点集計ツール(班対抗)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">班ごとの得点を、ボタンで足していきます。名前は使いません。班の番号だけで動きます。</p>
+  <div class="row">
+    <label>班の数 <input type="number" id="g" min="2" max="10" value="6"></label>
+    <button id="make" type="button">この班の数にする</button>
+    <label><input type="checkbox" id="sort"> 得点の高い順に並べる</label>
+  </div>
+  <div class="row">
+    <button id="undo" type="button">ひとつ戻す</button>
+    <button id="zero" type="button">全部0点にする</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <div id="msg"></div>
+  <div id="board"></div>
+  <p class="note">得点は、ページを閉じたり読み込み直したりすると消えます(保存しません)。「この班の数にする」を押すと、得点も0点に戻ります。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var sc=[], hist=[];
+  function toHalf(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)})}
+  function make(){
+    var g=parseInt(toHalf($('g').value),10); if(!(g>=2&&g<=10)){g=6;$('g').value=6}
+    sc=[]; for(var i=0;i<g;i++) sc.push(0); hist=[]; $('msg').textContent=''; draw();
+  }
+  function ranks(){
+    return sc.map(function(v){ var r=1; sc.forEach(function(w){ if(w>v) r++ }); return r });
+  }
+  function add(i,d){ sc[i]+=d; hist.push([i,d]); $('msg').textContent=''; draw() }
+  function draw(){
+    var box=$('board'), rk=ranks(), order=sc.map(function(_,i){return i});
+    if($('sort').checked) order.sort(function(a,b){ return sc[b]-sc[a]||a-b });
+    var max=Math.max.apply(null,sc); box.innerHTML='';
+    order.forEach(function(i){
+      var d=document.createElement('div'); d.className='t'+((max>0&&sc[i]===max)?' top':'');
+      var nm=document.createElement('span'); nm.className='name'; nm.appendChild(document.createTextNode((i+1)+'班'));
+      var rs=document.createElement('span'); rs.className='rank'; rs.textContent=rk[i]+'位'; nm.appendChild(rs);
+      var v=document.createElement('span'); v.className='score'; v.textContent=sc[i];
+      var b=document.createElement('div'); b.className='btns';
+      [[1,'+1'],[5,'+5'],[10,'+10'],[-1,'−1']].forEach(function(p){
+        var bt=document.createElement('button'); bt.type='button'; bt.textContent=p[1]; if(p[0]<0) bt.className='minus';
+        bt.addEventListener('click',function(){ add(i,p[0]) }); b.appendChild(bt);
+      });
+      d.appendChild(nm); d.appendChild(v); d.appendChild(b); box.appendChild(d);
+    });
+  }
+  $('make').addEventListener('click',make);
+  $('sort').addEventListener('change',draw);
+  $('undo').addEventListener('click',function(){
+    if(!hist.length){ $('msg').textContent='戻せる操作がありません'; return }
+    var h=hist.pop(); sc[h[0]]-=h[1]; $('msg').textContent=''; draw();
+  });
+  $('zero').addEventListener('click',function(){ sc=sc.map(function(){return 0}); hist=[]; $('msg').textContent=''; draw() });
+  $('print').addEventListener('click',function(){window.print()});
+  make();
+})();
+</script>
+</body></html>
