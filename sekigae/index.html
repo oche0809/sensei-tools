@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>席替えツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:960px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input[type=number]{font:inherit;font-size:1.05rem;width:5em;padding:8px;border:1px solid #bbb;border-radius:8px}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#board{background:#fff;border:2px solid #ccd;border-radius:14px;padding:14px;margin:12px 0}
+#front{text-align:center;background:#2e5e3e;color:#fff;font-weight:700;border-radius:8px;padding:6px;margin-bottom:12px;letter-spacing:.3em}
+#grid{display:grid;gap:8px}
+.seat{position:relative;aspect-ratio:1.5/1;min-height:56px;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,4.2vw,40px);font-weight:700;border:2px solid #9ab;border-radius:10px;background:#f4f8fc;cursor:pointer;user-select:none}
+.seat.empty{background:#eee;border-style:dashed;color:#999;font-weight:400;font-size:1rem;cursor:default}
+.seat.locked{background:#fff3cd;border-color:#d9a400}
+.seat.locked::after{content:"固定";position:absolute;top:2px;right:6px;font-size:.7rem;color:#8a6500;font-weight:700}
+@media print{.noprint{display:none!important}body{background:#fff}#board{border:none}}
+</style></head><body>
+<div id="app">
+  <h1>席替えツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note noprint">名前は使わず、出席番号だけで席替えします。席をクリックすると「固定」になり、席替えしても動きません。</p>
+  <div class="row noprint">
+    <label>人数 <input type="number" id="n" min="1" max="60" value="30"></label>
+    <label>1列の席数 <input type="number" id="cols" min="1" max="10" value="6"></label>
+    <button id="make" type="button">席をつくる</button>
+  </div>
+  <div id="board"><div id="front">黒板</div><div id="grid"></div></div>
+  <div class="row noprint">
+    <button class="main" id="shuffle" type="button">席替え</button>
+    <button id="undo" type="button" disabled>ひとつ前に戻す</button>
+    <button id="unlock" type="button">固定をすべて外す</button>
+    <button id="print" type="button">印刷</button>
+  </div>
+  <p class="note noprint">席替えの結果は、ページを閉じたり読み込み直したりすると消えます(保存しません)。印刷するか、写真に撮って残してください。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var seats=[], locked=[], history=[], cols=6;
+  function render(){
+    var g=$('grid'); g.style.gridTemplateColumns='repeat(' + cols + ',1fr)'; g.innerHTML='';
+    seats.forEach(function(v,i){
+      var d=document.createElement('div'); d.className='seat'+(v===0?' empty':'')+(locked[i]?' locked':'');
+      d.textContent=v===0?'空席':v;
+      if(v!==0){d.addEventListener('click',function(){locked[i]=!locked[i]; render()})}
+      g.appendChild(d);
+    });
+    $('undo').disabled=history.length===0;
+  }
+  function make(){
+    var n=parseInt($('n').value,10), c=parseInt($('cols').value,10);
+    if(!(n>=1&&n<=60)){n=30;$('n').value=30}
+    if(!(c>=1&&c<=10)){c=6;$('cols').value=6}
+    cols=c; var rows=Math.ceil(n/c), total=rows*c; seats=[]; locked=[]; history=[];
+    for(var i=0;i<total;i++){seats.push(i<n?i+1:0); locked.push(false)}
+    render();
+  }
+  function shuffle(){
+    var free=[], vals=[];
+    seats.forEach(function(v,i){ if(!locked[i]){free.push(i); vals.push(v)} });
+    if(free.length<2) return;
+    history.push({s:seats.slice(), l:locked.slice()});
+    if(history.length>20) history.shift();
+    for(var i=vals.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)); var t=vals[i]; vals[i]=vals[j]; vals[j]=t}
+    free.forEach(function(idx,k){seats[idx]=vals[k]});
+    render();
+  }
+  $('make').addEventListener('click',make);
+  $('shuffle').addEventListener('click',shuffle);
+  $('undo').addEventListener('click',function(){var h=history.pop(); if(h){seats=h.s; locked=h.l; render()}});
+  $('unlock').addEventListener('click',function(){locked=locked.map(function(){return false}); render()});
+  $('print').addEventListener('click',function(){window.print()});
+  make();
+})();
+</script>
+</body></html>
