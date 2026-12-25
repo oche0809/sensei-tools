@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配付物の枚数計算ツール</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+input[type=number]{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:5.5em}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em}
+#cls{display:flex;flex-wrap:wrap;gap:8px 14px;margin:6px 0}
+#cls label{background:#fff;border:1px solid #ccd;border-radius:10px;padding:6px 10px}
+#result{margin-top:12px}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid #ccd;padding:8px 12px;text-align:right}
+th{background:#eef2f7;text-align:left}
+tr.sum td,tr.sum th{background:#fff3cf;font-weight:800}
+#big{background:#fff;border:3px solid #1d5fa8;border-radius:16px;padding:12px 18px;text-align:center;margin:12px 0}
+#big .t{display:block;font-size:.95rem;color:#1d5fa8;font-weight:700}
+#big .v{display:block;font-size:2.2rem;font-weight:800;line-height:1.4}
+#pack{color:#555;margin:6px 0}
+@media print{.row,.note,.badge,#msg,#cls,button{display:none}#app{padding:0}h1{font-size:1.1rem}}
+</style></head><body>
+<div id="app">
+  <h1>配付物の枚数計算ツール<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">クラスの人数と、1人に配る部数、予備の部数を入れると、印刷する部数と、必要な用紙の枚数を計算します。</p>
+  <div class="row">
+    <label>クラスの数 <input type="number" id="nc" min="1" max="12" value="4"></label>
+  </div>
+  <div class="note">各クラスの人数</div>
+  <div id="cls"></div>
+  <div class="row">
+    <label>1人に配る部数 <input type="number" id="per" min="1" max="20" value="1"></label>
+    <label>予備の部数 <input type="number" id="spare" min="0" max="999" value="5"></label>
+  </div>
+  <div class="row">
+    <label>プリントのページ数 <input type="number" id="pages" min="1" max="20" value="2"></label>
+    <label><input type="checkbox" id="duplex" checked> 両面印刷にする</label>
+  </div>
+  <div class="row"><button id="print" type="button">印刷する</button></div>
+  <div id="msg"></div>
+  <div id="result">
+    <table id="tbl"></table>
+    <div id="big"><span class="t">必要な用紙の枚数</span><span class="v" id="sheets"></span></div>
+    <div id="pack"></div>
+  </div>
+  <p class="note">入力と結果は、ページを閉じたり読み込み直したりすると消えます(保存しません)。用紙の枚数は、1部の用紙を数えた目安です。コピー機の設定や、失敗の分は含みません。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var DEF=[31,30,32,31];
+  function toHalf(s){return String(s).replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)})}
+  function num(el,min,max){var v=parseInt(toHalf(el.value),10); if(!(v>=min&&v<=max))return null; return v}
+  function build(){
+    var n=num($('nc'),1,12);
+    if(n===null){$('msg').textContent='クラスの数は1〜12で入れてください';return}
+    var old=[].map.call(document.querySelectorAll('.cn'),function(e){return e.value});
+    $('cls').innerHTML='';
+    for(var i=0;i<n;i++){
+      var l=document.createElement('label'); l.appendChild(document.createTextNode((i+1)+'組 '));
+      var inp=document.createElement('input'); inp.type='number'; inp.className='cn'; inp.min=0; inp.max=60;
+      inp.value=old[i]!==undefined?old[i]:(DEF[i]!==undefined?DEF[i]:30);
+      inp.addEventListener('input',calc); l.appendChild(inp); l.appendChild(document.createTextNode(' 人'));
+      $('cls').appendChild(l);
+    }
+    calc();
+  }
+  function calc(){
+    var inputs=document.querySelectorAll('.cn'), ppl=[], bad=false;
+    [].forEach.call(inputs,function(e){var v=parseInt(toHalf(e.value),10); if(!(v>=0&&v<=60)){bad=true;v=0} ppl.push(v)});
+    var per=num($('per'),1,20), sp=num($('spare'),0,999), pg=num($('pages'),1,20);
+    if(bad||per===null||sp===null||pg===null){
+      $('msg').textContent='入力を見直してください(人数は0〜60、部数は1〜20、予備は0〜999、ページ数は1〜20)';
+      $('result').style.display='none'; return;
+    }
+    $('msg').textContent=''; $('result').style.display='block';
+    var tot=0, h='<tr><th>クラス</th><th>人数</th><th>必要な部数</th></tr>';
+    ppl.forEach(function(p,i){tot+=p; h+='<tr><td style="text-align:left">'+(i+1)+'組</td><td>'+p+'人</td><td>'+(p*per)+'部</td></tr>'});
+    var sets=tot*per, print=sets+sp, perSet=$('duplex').checked?Math.ceil(pg/2):pg, sheets=print*perSet;
+    h+='<tr class="sum"><th>合計</th><td>'+tot+'人</td><td>'+sets+'部</td></tr>';
+    h+='<tr><th>予備を足した、印刷する部数</th><td></td><td>'+print+'部</td></tr>';
+    h+='<tr><th>1部あたりの用紙('+pg+'ページ'+($('duplex').checked?'・両面':'・片面')+')</th><td></td><td>'+perSet+'枚</td></tr>';
+    $('tbl').innerHTML=h;
+    $('sheets').textContent=sheets+'枚';
+    $('pack').textContent=sheets>0?('500枚入りの用紙なら、'+Math.floor(sheets/500)+'束と'+(sheets%500)+'枚です。'):'';
+  }
+  $('nc').addEventListener('input',build);
+  ['per','spare','pages','duplex'].forEach(function(id){$(id).addEventListener('input',calc);$(id).addEventListener('change',calc)});
+  $('print').addEventListener('click',function(){window.print()});
+  build();
+})();
+</script>
+</body></html>

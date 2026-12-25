@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>座席表の拡大表示ツール(番号で)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+textarea{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px;width:100%;line-height:1.6;resize:vertical;font-family:ui-monospace,Menlo,monospace}
+input[type=text],select{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px}
+input[type=text]{width:9em}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#msg{color:#b3261e;font-weight:700;min-height:1.4em;white-space:pre-line}
+#stage{container-type:inline-size;background:#fbfaf6;padding:12px;margin-top:8px}
+#board{display:block;background:#2f5d46;color:#fff;text-align:center;font-weight:800;border-radius:8px;padding:.4em 0;margin:0 auto 12px;width:60%;font-size:clamp(14px,3cqw,40px);letter-spacing:.3em}
+#seats{display:grid;gap:1.2cqw;grid-template-columns:repeat(var(--cols,6),1fr)}
+.seat{aspect-ratio:1.5/1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--k,.4) * 100cqw / var(--cols,6));background:#fff;border:.35cqw solid #556;border-radius:1cqw}
+.seat.empty{background:transparent;border:.35cqw dashed #ccd;color:transparent}
+.seat.hl{background:#ffd84a;border-color:#b3261e}
+#stage:fullscreen{overflow:auto;display:flex;flex-direction:column;justify-content:center;padding:2vw}
+@media print{.row,.note,.badge,#msg,textarea,.ctl{display:none}#app{padding:0}h1{font-size:1.1rem}}
+</style></head><body>
+<div id="app">
+  <h1>座席表の拡大表示ツール(番号で)<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">名前は使わず、出席番号だけで、座席表を大きく表示します。教室の前のスクリーンに映すときに使えます。</p>
+  <p class="note">1行が横の1列分です。1行目が教室の前(黒板側)です。席のない場所は、0 か - を入れてください。番号は、スペースかカンマで区切ります。</p>
+  <div class="ctl">
+    <textarea id="src" rows="5" placeholder="例&#10;1 2 3 4 5 6&#10;7 8 9 10 11 12"></textarea>
+    <div class="row">
+      <button id="sample" type="button">例を入れる</button>
+      <label><input type="checkbox" id="flip"> 黒板を下にする(反対側から見る)</label>
+      <label>文字の大きさ <select id="size"><option value=".34">小さめ</option><option value=".4" selected>ふつう</option><option value=".5">大きめ</option></select></label>
+      <label>目立たせる番号 <input type="text" id="hl" placeholder="例 3,15"></label>
+    </div>
+    <div class="row">
+      <button id="full" class="main" type="button">全画面で見る</button>
+      <button id="print" type="button">印刷する</button>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <div id="stage" style="display:none">
+    <div id="board">黒板</div>
+    <div id="seats"></div>
+  </div>
+  <p class="note">入力は、ページを閉じたり読み込み直したりすると消えます(保存しません)。全画面は、もう一度押すか Esc キーで戻ります。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function toHalf(s){return s.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}).replace(/[ー−－―]/g,'-')}
+  function draw(){
+    var errs=[],rows=[],seen={},w=0;
+    $('src').value.split(/\n/).forEach(function(line){
+      var toks=toHalf(line).split(/[,、\s]+/).filter(function(s){return s!==''});
+      if(!toks.length)return;
+      var r=toks.map(function(s){
+        if(s==='-'||s==='0'||s==='・')return 0;
+        if(!/^\d+$/.test(s)){errs.push('「'+s+'」は番号ではありません');return 0}
+        var v=parseInt(s,10); if(seen[v]){errs.push(v+'番が2回出ています');return 0}
+        seen[v]=true; return v;
+      });
+      if(r.length>w)w=r.length; rows.push(r);
+    });
+    $('msg').textContent=errs.slice(0,5).join('\n')+(errs.length>5?'\nほか'+(errs.length-5)+'件':'');
+    if(errs.length||!rows.length||w>20||rows.length>20){
+      if(!errs.length&&rows.length&&(w>20||rows.length>20))$('msg').textContent='行も席も、20までにしてください';
+      $('stage').style.display='none'; return;
+    }
+    rows.forEach(function(r){while(r.length<w)r.push(0)});
+    var hl={}; toHalf($('hl').value).split(/[,、\s]+/).forEach(function(s){var v=parseInt(s,10); if(v>0)hl[v]=true});
+    var flip=$('flip').checked;
+    var cells=[]; rows.forEach(function(r){cells=cells.concat(r)});
+    if(flip){cells.reverse()}
+    var S=$('seats'); S.innerHTML=''; S.style.setProperty('--cols',w); S.style.setProperty('--k',$('size').value);
+    cells.forEach(function(n){var d=document.createElement('div'); d.className='seat'+(n?(hl[n]?' hl':''):' empty'); d.textContent=n||'-'; S.appendChild(d)});
+    var st=$('stage'); st.style.display='block';
+    var b=$('board'); if(flip&&st.firstElementChild===b){st.appendChild(b)} else if(!flip&&st.firstElementChild!==b){st.insertBefore(b,S)}
+  }
+  ['src','hl'].forEach(function(id){$(id).addEventListener('input',draw)});
+  ['flip','size'].forEach(function(id){$(id).addEventListener('change',draw)});
+  $('sample').addEventListener('click',function(){
+    $('src').value='1 2 3 4 5 6\n7 8 9 10 11 12\n13 14 15 0 16 17\n18 19 20 21 22 23\n24 25 26 27 28 29';
+    draw();
+  });
+  $('full').addEventListener('click',function(){
+    var st=$('stage');
+    if(document.fullscreenElement){document.exitFullscreen();return}
+    if(st.style.display==='none'){$('msg').textContent='先に座席表を入れてください';return}
+    if(st.requestFullscreen){st.requestFullscreen().catch(function(){$('msg').textContent='この端末では、全画面にできませんでした'})}
+    else{$('msg').textContent='この端末では、全画面にできませんでした'}
+  });
+  $('print').addEventListener('click',function(){window.print()});
+})();
+</script>
+</body></html>
