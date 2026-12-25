@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>時間割の空きコマ確認ツール</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:18px 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0}
+label{font-size:1rem}
+select{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tab{padding:8px 16px}
+.tab.on{background:#1d5fa8;color:#fff}
+table{border-collapse:separate;border-spacing:4px;margin:4px 0}
+th{font-size:.95rem;color:#445;min-width:3.2em}
+td{padding:0}
+td button{width:100%;min-width:3.4em;height:2.6em;padding:0;border:2px solid #ccd;background:#fff;color:#aaa;border-radius:8px;font-size:1rem}
+td button.busy{background:#8aa4c8;border-color:#5c7aa6;color:#fff}
+td.res{height:2.6em;min-width:3.4em;text-align:center;border:2px solid #ccd;border-radius:8px;background:#fff;font-weight:800;color:#445}
+td.res.all{background:#2e9b57;border-color:#1b6e3c;color:#fff}
+td.res.part{background:#fff3cf;border-color:#e8a33d}
+td.res.none{background:#eee;color:#bbb}
+#list{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{background:#e6f4ea;border:2px solid #2e9b57;border-radius:10px;padding:4px 12px;font-weight:800;color:#1b6e3c}
+.legend{font-size:.85rem;color:#555;margin:4px 0}
+@media print{.row,.note,.badge,#tabs,#edit,#edith,.legend.hide{display:none}#app{padding:0}h1{font-size:1.1rem}}
+</style></head><body>
+<div id="app">
+  <h1>時間割の空きコマ確認ツール<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">授業のあるコマを押して色をつけると、空いているコマが分かります。何人か分を入れると、みんなが空いているコマも探せます。名前や授業名は入れません。</p>
+  <div class="row">
+    <label>人数 <select id="np"></select></label>
+    <label>1日の校時数 <select id="nk"></select></label>
+    <button id="sample" type="button">例を入れる</button>
+    <button id="clear" type="button">全部消す</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <h2 id="edith">授業のあるコマを押す</h2>
+  <div id="tabs"></div>
+  <div id="edit"></div>
+  <h2>みんなが空いているコマ</h2>
+  <div class="legend">緑は全員が空いているコマです。黄色は一部の人が空いているコマで、数字は空いている人数です。灰色は、全員が授業のあるコマです。</div>
+  <div id="res"></div>
+  <div id="list"></div>
+  <p class="note">入力と結果は、ページを閉じたり読み込み直したりすると消えます(保存しません)。人数は6人まで、校時数は8までです。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var DAYS=['月','火','水','木','金'], LET='ABCDEF';
+  var st={np:3,nk:6,cur:0,busy:[]};
+  function init(){
+    for(var i=1;i<=6;i++){var o=document.createElement('option');o.value=i;o.textContent=i+'人';$('np').appendChild(o)}
+    for(var k=4;k<=8;k++){var o2=document.createElement('option');o2.value=k;o2.textContent=k+'校時';$('nk').appendChild(o2)}
+    $('np').value=3;$('nk').value=6; clear(); render();
+  }
+  function clear(){st.busy=[];for(var p=0;p<6;p++){var g=[];for(var k=0;k<8;k++)g.push([0,0,0,0,0]);st.busy.push(g)}}
+  function render(){
+    st.np=+$('np').value; st.nk=+$('nk').value; if(st.cur>=st.np)st.cur=0;
+    var T=$('tabs'); T.innerHTML='';
+    for(var p=0;p<st.np;p++){(function(p){
+      var b=document.createElement('button');b.type='button';b.className='tab'+(p===st.cur?' on':'');b.textContent=LET[p]+'の時間割';
+      b.addEventListener('click',function(){st.cur=p;render()});T.appendChild(b)})(p)}
+    var h='<table><tr><th></th>'+DAYS.map(function(d){return '<th>'+d+'</th>'}).join('')+'</tr>';
+    for(var k=0;k<st.nk;k++){h+='<tr><th>'+(k+1)+'校時</th>';
+      for(var d=0;d<5;d++){h+='<td><button type="button" data-k="'+k+'" data-d="'+d+'" class="'+(st.busy[st.cur][k][d]?'busy':'')+'">'+(st.busy[st.cur][k][d]?'授業':'')+'</button></td>'}
+      h+='</tr>'}
+    $('edit').innerHTML=h+'</table>';
+    [].forEach.call($('edit').querySelectorAll('button'),function(b){b.addEventListener('click',function(){
+      var k=+b.getAttribute('data-k'),d=+b.getAttribute('data-d'); st.busy[st.cur][k][d]=st.busy[st.cur][k][d]?0:1; render()})});
+    result();
+  }
+  function result(){
+    var h='<table><tr><th></th>'+DAYS.map(function(d){return '<th>'+d+'</th>'}).join('')+'</tr>', all=[];
+    for(var k=0;k<st.nk;k++){h+='<tr><th>'+(k+1)+'校時</th>';
+      for(var d=0;d<5;d++){
+        var free=0; for(var p=0;p<st.np;p++)if(!st.busy[p][k][d])free++;
+        var cls=free===st.np?'all':(free>0?'part':'none'), txt=free===st.np?'◎':(free>0?free+'人':'');
+        if(free===st.np)all.push(DAYS[d]+'曜'+(k+1)+'校時');
+        h+='<td class="res '+cls+'">'+txt+'</td>'}
+      h+='</tr>'}
+    $('res').innerHTML=h+'</table>';
+    var L=$('list'); L.innerHTML='';
+    var t=document.createElement('b'); t.textContent=(st.np===1?'空いているコマ':'全員が空いているコマ')+'('+all.length+'コマ)'; L.appendChild(t);
+    if(!all.length){var n=document.createElement('span');n.textContent=' ありません';L.appendChild(n)}
+    all.forEach(function(s){var c=document.createElement('span');c.className='chip';c.textContent=s;L.appendChild(c)});
+  }
+  $('np').addEventListener('change',render); $('nk').addEventListener('change',render);
+  $('clear').addEventListener('click',function(){clear();render()});
+  $('sample').addEventListener('click',function(){
+    clear(); $('np').value=3; $('nk').value=6;
+    var S=[['11011','11111','10111','11110','01111','10100'],['10111','11011','10101','01111','11110','01010'],['11101','10111','00111','11011','11101','10010']];
+    S.forEach(function(rows,p){rows.forEach(function(r,k){r.split('').forEach(function(c,d){st.busy[p][k][d]=+c})})});
+    st.cur=0; render();
+  });
+  $('print').addEventListener('click',function(){window.print()});
+  init();
+})();
+</script>
+</body></html>
