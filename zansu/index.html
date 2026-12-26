@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>残り授業時数の計算ツール</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:18px 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0}
+input,select{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#week{display:flex;gap:8px;flex-wrap:wrap}
+#week label{display:flex;flex-direction:column;align-items:center;font-weight:700;gap:4px}
+#week select{width:4.2em;text-align:center}
+.off{display:flex;gap:8px;align-items:center;margin:6px 0}
+.off .del{padding:6px 10px;font-size:.9rem;color:#a33;border-color:#c99}
+.off .why{flex:1;min-width:0}
+#res{background:#fff;border:2px solid #1d5fa8;border-radius:14px;padding:14px 18px;margin:10px 0}
+#big{font-size:2.2rem;font-weight:800;color:#1d5fa8}
+#big small{font-size:1rem;color:#445;font-weight:700;margin-left:6px}
+#judge{font-size:1.15rem;font-weight:800;margin-top:6px}
+#judge.ok{color:#1b6e3c}#judge.ng{color:#e53935}
+table{border-collapse:collapse;margin:8px 0 2px}
+th,td{border:1px solid #ccd;padding:6px 12px;text-align:center}
+th{background:#eef3fa;font-size:.95rem}
+td.n{font-weight:800}
+.err{color:#e53935;font-weight:700}
+@media (max-width:600px){#week{gap:5px}#week select{width:3.6em;padding:8px 2px}th,td{padding:6px 6px;white-space:nowrap;font-size:.85rem}#big small{display:block;margin:0}.off .why{width:7em}}
+@media print{.row button,.del,#addoff{display:none}#app{padding:0}}
+</style></head><body>
+<div id="app">
+  <h1>残り授業時数の計算ツール<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">数え始めの日と終わりの日、曜日ごとの授業の数、授業がない日を入れると、残りの授業が何時間あるかを数えます。残りの単元に必要な時数を入れると、足りるかどうかも分かります。</p>
+  <div class="row">
+    <button id="sample" type="button">例を入れる</button>
+    <button id="clear" type="button">全部消す</button>
+    <button id="print" type="button">印刷する</button>
+  </div>
+  <h2>数える期間</h2>
+  <div class="row" id="span">
+    <label>数え始め <input id="from" type="date"></label>
+    <label>終わり <input id="to" type="date"></label>
+  </div>
+  <h2>曜日ごとの授業の数(このクラスで)</h2>
+  <div id="week"></div>
+  <h2>授業がない日(行事・祝日・テストなど)</h2>
+  <div id="offs"></div>
+  <div class="row" id="addoff"><button id="add" type="button">日を足す</button><span class="note">祝日も、ここに入れてください(自動では入りません)。土日は数えません。</span></div>
+  <h2>残りの単元に必要な時数(なくてもかまいません)</h2>
+  <div class="row"><label><input id="need" type="number" min="0" max="300" style="width:6em"> 時間</label></div>
+  <h2>結果</h2>
+  <div id="res"></div>
+  <p class="note">入れた内容は、この端末のブラウザにだけ残ります。名前などの個人情報は入れないでください。計算は目安です。学校の行事予定と見比べて使ってください。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var KEY='sensei-tools-zansu', DAYS=['月','火','水','木','金'];
+  var st;
+  function blank(){st={from:'',to:'',week:[0,0,0,0,0],off:[],need:''}}
+  function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.week&&d.week.length===5){st=d;return}}catch(e){} blank()}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+  function sample(){st={from:'2027-01-12',to:'2027-03-19',week:[1,0,1,1,1],
+    off:[{d:'2027-02-11',t:'祝日'},{d:'2027-02-23',t:'祝日'},{d:'2027-02-25',t:'学年末テスト'},{d:'2027-02-26',t:'学年末テスト'},{d:'2027-03-12',t:'卒業式の準備'}],need:'40'}}
+  function pd(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3]):null}
+  function key(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+  function fmt(d){return (d.getMonth()+1)+'/'+d.getDate()}
+  function render(){
+    $('from').value=st.from; $('to').value=st.to; $('need').value=st.need;
+    var w=$('week'); w.innerHTML='';
+    DAYS.forEach(function(n,i){
+      var l=document.createElement('label'); l.innerHTML=n+'<select></select>';
+      var s=l.querySelector('select');
+      for(var k=0;k<=4;k++){var o=document.createElement('option');o.value=k;o.textContent=k;s.appendChild(o)}
+      s.value=st.week[i]; s.onchange=function(){st.week[i]=+s.value;save();calc()}; w.appendChild(l);
+    });
+    var b=$('offs'); b.innerHTML='';
+    st.off.forEach(function(o,i){
+      var r=document.createElement('div'); r.className='off';
+      r.innerHTML='<input type="date"><input class="why" maxlength="20" placeholder="例:体育祭"><button class="del" type="button">消す</button>';
+      var dI=r.querySelector('input[type=date]'), wI=r.querySelector('.why');
+      dI.value=o.d; wI.value=o.t;
+      dI.onchange=function(){o.d=dI.value;save();calc()}; wI.oninput=function(){o.t=wI.value;save()};
+      r.querySelector('.del').onclick=function(){st.off.splice(i,1);save();render()};
+      b.appendChild(r);
+    });
+    calc();
+  }
+  function calc(){
+    var R=$('res'), a=pd(st.from), z=pd(st.to);
+    if(!a||!z){R.innerHTML='<span class="note">数え始めと終わりの日を入れてください。</span>';return}
+    if(a>z){R.innerHTML='<span class="err">終わりの日が、数え始めより前になっています。</span>';return}
+    if(!st.week.some(function(x){return x>0})){R.innerHTML='<span class="err">曜日ごとの授業の数を入れてください。</span>';return}
+    var off={}; st.off.forEach(function(o){if(o.d)off[o.d]=1});
+    var total=0, lost=0, months={}, order=[];
+    for(var d=new Date(a);d<=z;d.setDate(d.getDate()+1)){
+      var wd=d.getDay(); if(wd===0||wd===6)continue;
+      var n=st.week[wd-1]||0; if(!n)continue;
+      var mk=d.getFullYear()+'年'+(d.getMonth()+1)+'月';
+      if(!(mk in months)){months[mk]=0;order.push(mk)}
+      if(off[key(d)]){lost+=n;continue}
+      total+=n; months[mk]+=n;
+    }
+    var h='<div id="big">残り '+total+' 時間<small>('+fmt(a)+'〜'+fmt(z)+')</small></div>';
+    if(lost)h+='<div class="note" id="lost">授業がない日で、'+lost+'時間 減っています。</div>';
+    var need=parseInt(st.need,10);
+    if(need>0){
+      var diff=total-need;
+      h+='<div id="judge" class="'+(diff>=0?'ok':'ng')+'">'+(diff>=0?'必要な '+need+'時間に対して、'+diff+'時間 余ります':'必要な '+need+'時間に対して、'+(-diff)+'時間 足りません')+'</div>';
+    }
+    if(order.length)h+='<table id="months"><tr>'+order.map(function(m){return '<th>'+m+'</th>'}).join('')+'</tr><tr>'+order.map(function(m){return '<td class="n">'+months[m]+'</td>'}).join('')+'</tr></table>';
+    R.innerHTML=h;
+  }
+  $('from').onchange=function(){st.from=$('from').value;save();calc()};
+  $('to').onchange=function(){st.to=$('to').value;save();calc()};
+  $('need').oninput=function(){st.need=$('need').value;save();calc()};
+  $('add').onclick=function(){st.off.push({d:'',t:''});save();render()};
+  $('sample').onclick=function(){sample();save();render()};
+  $('clear').onclick=function(){blank();save();render()};
+  $('print').onclick=function(){window.print()};
+  load(); render();
+})();
+</script>
+</body></html>
