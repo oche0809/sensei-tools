@@ -78,7 +78,7 @@ s.addText(steps(["【やることを1つずつ短く】", "【何を使うか・
 
 s = pptx.addSlide({ masterName: "まとめとふりかえり" });
 s.addText("今日のまとめ", { placeholder: "title" });
-s.addText("【今日わかったことを1〜2文で】", { placeholder: "left" });
+s.addText("【わかったことを1〜2文で】", { placeholder: "left" });
 s.addText(bullets(["【めあてに届いたか】", "【次にやってみたいこと】"]), { placeholder: "right" });
 
 pptx.writeFile({ fileName: path.join(__dirname, "..", "templates", "授業スライドの型.pptx") })
