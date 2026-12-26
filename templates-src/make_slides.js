@@ -81,5 +81,18 @@ s.addText("今日のまとめ", { placeholder: "title" });
 s.addText("【わかったことを1〜2文で】", { placeholder: "left" });
 s.addText(bullets(["【めあてに届いたか】", "【次にやってみたいこと】"]), { placeholder: "right" });
 
-pptx.writeFile({ fileName: path.join(__dirname, "..", "templates", "授業スライドの型.pptx") })
-  .then((f) => console.log("書き出し:", path.basename(f)));
+// 番号つきの行: Googleスライドは番号を字下げの始まりより少し左に描くので、
+// 番号の始まりを0.1インチ右に置き、見出しの左端とそろえる(Googleスライドで撮影して確認)。
+const fs = require("fs");
+const JSZip = require("jszip");
+const out = path.join(__dirname, "..", "templates", "授業スライドの型.pptx");
+pptx.write({ outputType: "nodebuffer" }).then(async (buf) => {
+  const zip = await JSZip.loadAsync(buf);
+  const f = "ppt/slides/slide4.xml";
+  const xml = await zip.file(f).async("string");
+  const fixed = xml.split('marL="406400" indent="-406400"').join('marL="406400" indent="-304800"');
+  if (fixed === xml) throw new Error("番号の行が見つからない");
+  zip.file(f, fixed);
+  fs.writeFileSync(out, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }));
+  console.log("書き出し:", path.basename(out));
+});
