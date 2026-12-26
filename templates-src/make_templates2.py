@@ -207,7 +207,7 @@ def quiz():
     sm["A9"], sm["B9"] = "最高点", '=IF(B7=0,"",MAX(採点!L4:L43))'
     sm["A10"], sm["B10"] = "最低点", '=IF(B7=0,"",MIN(採点!L4:L43))'
     sm["A11"], sm["B11"] = "正答率が50%未満の問題数", '=COUNTIF(B5:K5,"<50")'
-    widths(sm, [24] + [7] * n_q)
+    widths(sm, [30] + [7] * n_q)
     howto(wb, [
         "小テストの結果の集計(第8回)の使い方",
         "このシートは、Googleフォームの自動採点を使わないとき(紙の小テストなど)や、書き出した回答を番号ごとに見直したいときの集計表です。Googleフォームそのものは、動画の手順で作ってください。",
@@ -262,7 +262,7 @@ def bank():
     center(b, "A2:C100")
     center(b, "E2:I100")
     maru_list(b, "G2:I100")
-    widths(b, [7, 9, 8, 44, 10, 7, 7, 7, 7, 7, 7, 7])
+    widths(b, [7, 9, 8, 52, 10, 7, 7, 7, 7, 7, 7, 7])
     for col in "JKL":
         b.column_dimensions[col].hidden = True
     b.freeze_panes = "A2"
@@ -283,7 +283,7 @@ def bank():
         box(s, "A4:D34")
         center(s, "A5:A34")
         center(s, "C5:D34")
-        widths(s, [6, 46, 7, 16])
+        widths(s, [9, 52, 7, 16])
     howto(wb, [
         "問題バンク(第15回)の使い方",
         "1. 「問題バンク」シートに、1問を1行で入れます。列は 番号・単元・難易度・問題文・答え・配点 です。番号は一度つけたら変えません。中の問題はすべてダミーです。",
@@ -324,7 +324,7 @@ def shoken():
     k.auto_filter.ref = "A1:E500"
     box(k, "A1:E60")
     center(k, "A2:B500")
-    widths(k, [10, 10, 26, 16, 46])
+    widths(k, [10, 10, 34, 16, 52])
     k.freeze_panes = "A2"
 
     m = wb.create_sheet("名簿")

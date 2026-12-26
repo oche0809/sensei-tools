@@ -148,7 +148,7 @@ def unit():
     ws["A22"], ws["D22"] = "思考・判断・表現の時数", '=COUNTIF(F5:F16,"○")'
     ws["A23"], ws["D23"] = "主体的態度の時数", '=COUNTIF(G5:G16,"○")'
     ws.conditional_formatting.add("D20:E20", FormulaRule(formula=["$D$20<>0"], fill=RED))
-    widths(ws, [6, 9, 20, 22, 11, 15, 19, 14])
+    widths(ws, [8, 9, 20, 22, 11, 15, 19, 14])
     ws.freeze_panes = "A5"
     howto(wb, [
         "単元計画表の使い方",
@@ -298,7 +298,7 @@ def rubric():
     for j, k in enumerate("ABC"):
         ws2[f"I{4 + j}"] = k
         ws2[f"J{4 + j}"] = f'=COUNTIF($B$4:$E$43,"{k}")'
-    widths(ws2, [8, 9, 9, 9, 9, 10, 8, 3, 18, 8])
+    widths(ws2, [8, 9, 9, 9, 10, 10, 8, 3, 18, 8])
     ws2.freeze_panes = "B4"
     howto(wb, [
         "ルーブリックの使い方",
@@ -407,7 +407,7 @@ def handover():
     ws["H7"], ws["I7"] = "あと", "=I5-I6"
     ws["H8"], ws["I8"] = "進み具合", '=IF(I5=0,"",I6/I5)'
     ws["I8"].number_format = "0%"
-    widths(ws, [6, 10, 28, 30, 20, 12, 3, 12, 8])
+    widths(ws, [8, 10, 28, 36, 20, 12, 3, 12, 8])
     ws.freeze_panes = "A5"
     howto(wb, [
         "手順チェックリスト(引き継ぎ)の使い方",
@@ -485,7 +485,7 @@ def interview():
     r2["J5"], r2["K5"] = "次にやること(全部)", "=COUNTA(F4:F33)"
     r2["J6"], r2["K6"] = "済んだ数", '=COUNTIF(H4:H33,"○")'
     r2["J7"], r2["K7"] = "まだの数", "=K5-K6"
-    widths(r2, [8, 10, 34, 24, 22, 26, 8, 6, 3, 18, 8])
+    widths(r2, [8, 10, 34, 24, 22, 26, 8, 6, 3, 24, 8])
     r2.freeze_panes = "C4"
     howto(wb, [
         "面談の準備と記録の使い方",
@@ -599,7 +599,7 @@ def weekly():
     ws["H5"], ws["I5"] = "積み残しの合計", "=SUM(C4:C33)"
     ws["H6"], ws["I6"] = "1週あたりの積み残し", '=IF(I4=0,"",ROUND(I5/I4,1))'
     ws["H7"], ws["I7"] = "積み残し3件以上の週", '=COUNTIF(C4:C33,">=3")'
-    widths(ws, [10, 24, 12, 24, 16, 24, 3, 20, 8])
+    widths(ws, [10, 24, 12, 24, 16, 24, 3, 26, 8])
     ws.freeze_panes = "B4"
 
     t = wb.create_sheet("15分の使い方")

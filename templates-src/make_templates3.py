@@ -69,8 +69,8 @@ def ai_rule():
     box(ws, "A3:I23")
     center(ws, "A4:A23")
     wrap(ws, "B4:I23")
-    ws.row_dimensions[3].height = 32
-    widths(ws, [6, 20, 22, 14, 14, 22, 22, 22, 26])
+    ws.row_dimensions[3].height = 48  # 見出しが3行になる列があるため(Googleでも切れない高さ)
+    widths(ws, [6, 20, 22, 17, 18, 22, 22, 22, 26])
     ws.freeze_panes = "C4"
 
     g = wb.create_sheet("生徒に伝える型")
@@ -90,7 +90,7 @@ def ai_rule():
         g[f"A{r}"].font = BOLD
         g[f"B{r}"].alignment = Alignment(wrap_text=True, vertical="top")
     box(g, "A5:B11")
-    widths(g, [16, 70])
+    widths(g, [20, 70])
 
     k = wb.create_sheet("AIを使ったときの記録(生徒用)")
     put(k, "A1", "AIを使ったときの記録(生徒が書く)", TITLE)
@@ -208,8 +208,8 @@ def reflection():
     center(ws, "A2:D201")
     center(ws, "G2:G201")
     wrap(ws, "E2:F201")
-    ws.row_dimensions[1].height = 32
-    widths(ws, [10, 11, 10, 19, 34, 32, 14])
+    ws.row_dimensions[1].height = 48  # 見出しが3行になる列があるため
+    widths(ws, [10, 11, 10, 19, 34, 32, 18])
     ws.freeze_panes = "A2"
 
     s = wb.create_sheet("クラスごとのまとめ")
@@ -283,7 +283,7 @@ def term_end():
     wrap(ws, "B4:B43")
     wrap(ws, "F4:F43")
     ws.row_dimensions[3].height = 32
-    widths(ws, [16, 24, 8, 11, 6, 32, 10, 10, 16])
+    widths(ws, [23, 24, 8, 11, 6, 32, 10, 10, 16])
     ws.freeze_panes = "C4"
 
     s = wb.create_sheet("まとめ")
@@ -357,7 +357,7 @@ def requests():
     wrap(ws, "C4:C43")
     wrap(ws, "G4:G43")
     ws.row_dimensions[3].height = 32
-    widths(ws, [8, 11, 24, 10, 10, 11, 18, 6, 6, 15, 16, 5])
+    widths(ws, [8, 11, 24, 10, 10, 11, 18, 6, 6, 20, 24, 5])
     ws.freeze_panes = "D4"
 
     s = wb.create_sheet("4つの分け方")
