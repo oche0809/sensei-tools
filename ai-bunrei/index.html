@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIへの頼み方 文例集</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6;line-height:1.7}
+#app{max-width:860px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.3rem;margin:0 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700;vertical-align:middle}
+.note{color:#555;font-size:.92rem;margin:4px 0}
+.rules{border-left:4px solid #1d5fa8;padding:4px 12px;margin:12px 0;background:#fff}
+.rules p{margin:4px 0}
+nav{margin:14px 0 6px;font-size:.95rem}
+nav a{display:inline-block;margin:3px 10px 3px 0;color:#1d5fa8}
+section{border-top:2px solid #d8dde6;margin-top:30px;padding-top:12px}
+h2{font-size:1.15rem;margin:0 0 2px}
+.ep{font-size:.85rem;color:#1d5fa8;font-weight:700;margin-left:8px}
+.lead{margin:2px 0 10px;color:#444}
+.f{margin:8px 0}
+.f label{display:block;font-weight:700;font-size:.95rem}
+.f input,.f textarea{width:100%;font:inherit;font-size:1rem;padding:7px 9px;border:1px solid #bbb;border-radius:8px;background:#fff}
+.f textarea{min-height:5.5em;resize:vertical}
+.btns{margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-size:.98rem;font-weight:700;padding:8px 16px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+.outh{font-weight:700;font-size:.95rem;margin-top:12px}
+textarea.out{width:100%;font:inherit;font-size:.98rem;padding:9px;border:1px solid #1d5fa8;border-radius:8px;background:#f3f6fb;min-height:9em;resize:vertical}
+.done{color:#1b6e3c;font-weight:700;margin-left:6px}
+.warn{color:#b3261e;font-weight:700;margin:4px 0}
+details{margin:8px 0}
+summary{cursor:pointer;font-weight:700;color:#1d5fa8}
+ul{margin:6px 0;padding-left:1.4em}
+</style></head><body>
+<div id="app">
+  <h1>AIへの頼み方 文例集<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">YouTube「ひげだるま」で紹介した頼み方の型を、空欄を埋めるだけで使える形にしました。下の欄に書くと「AIに送る文」ができるので、コピーして使っているAIに貼り付けてください。</p>
+  <div class="rules">
+    <p>・使う前に、学校や教育委員会の生成AIの決まりを確かめてください。</p>
+    <p>・生徒や保護者の名前、成績、学校名は入れません。必要なら<a href="../kojin-jouhou-okikae/">個人情報の置き換えツール</a>で記号にしてから使います。</p>
+    <p>・AIの返事は下書きです。事実を確かめて直し、出すかどうかは人が決めます。</p>
+  </div>
+  <nav id="nav"></nav>
+  <div id="list"></div>
+  <p class="note" style="margin-top:30px">入力した内容は保存しません。ページを閉じると消えます。例はすべて架空の内容です。</p>
+</div>
+<script>
+(function(){
+var DATA=[
+{id:"ep11",ep:"第11回",title:"お知らせの下書き",lead:"行事のお知らせや持ち物の連絡など、個人の事情を含まない文書の下書きを頼みます。",
+ head:"次の条件で、お知らせの下書きを作ってください。",
+ fields:[["目的",""],["相手",""],["内容","",1],["分量",""],["調子",""]],
+ tail:"分からないことは書かずに【要確認】としてください。",
+ ex:["持久走大会の日程のお知らせ","中学生の保護者","【日付】【場所】、持ち物、雨の場合","A4で半分くらい","ていねいで、分かりやすく"],
+ check:["日付・時刻・場所などの事実が、手元の資料と合っているか","頼んでいない内容が入っていないか(例: 伝えていない「弁当」)","入れ忘れがないか(例: 雨の場合)","敬語や言葉づかい","【学校名】などの記号は、AIの外で本当の内容に置きかえる"]},
+{id:"ep20",ep:"第20回",title:"指導案の下書き",lead:"教科書の本文や写真は入れずに、自分の言葉で要点を書いて頼みます。",
+ head:"次の条件で、指導案の下書きを作ってください。",
+ fields:[["学年・教科",""],["単元名",""],["本時の目標",""],["時間",""],["活動の流れ","",1],["評価の観点",""]],
+ tail:"分からないことは書かずに【要確認】としてください。",
+ ex:["中学2年・英語","【単元名】","理由を付けて自分の考えを言える","50分(ペア活動を入れる)","あいさつ→前時の復習→例文の確認→ペアで意見を伝え合う→ふりかえり","思考・判断・表現"],
+ check:["目標と活動が合っているか","時間配分に無理がないか","学習指導要領とずれていないか","既存のものと似ていないか、検索で確かめる","使った依頼文・日付・サービス名を記録しておく"]},
+{id:"ep21",ep:"第21回",title:"定期テストの設問案",lead:"先に出題表(範囲・観点・配点)を作り、その枠だけを渡して設問案を頼みます。",
+ head:"次の枠で、定期テストの設問案を作ってください。",
+ fields:[["学年・教科",""],["範囲と観点","",1],["形式・問題数・配点",""],["難しさ・解く時間",""]],
+ tail:"各問に正答も付けてください。",
+ ex:["中学2年・英語","単元A・知識を問う","選択式5問、記述式2問","基礎中心、解く時間は30分"],
+ check:["自分で解いて、正答が1つに決まるか","授業で扱っていない範囲が混ざっていないか","難しさと解く時間が合っているか","既存の問題集や過去問と似ていないか","採点の基準(部分点の与え方)も先に決める"],
+ more:'出題表は <a href="../templates/定期テストの出題表.xlsx">定期テストの出題表(xlsx)</a> を使えます。'},
+{id:"ep22",ep:"第22回",title:"採点を助ける道具",lead:"点数を付けるのは先生です。合計や集計のような決まった作業を助ける道具を頼みます。",
+ head:"次の条件で、採点を助ける小さな道具を作ってください。",
+ fields:[["入力",""],["処理",""],["出力",""],["やらないこと",""]],
+ tail:"使い方も短く書いてください。",
+ ex:["生徒番号と、問1から問5までの点数","合計・平均・最高点・最低点","一覧表と、点数の分布グラフ","答案の読み取り、成績の判定"],
+ check:["架空のデータで、数人分を手計算と照らし合わせる","満点・0点・空欄・入力まちがいでも試す","本番では元の点数を控え、コピーで使う","最後の点数は人が確かめる"],
+ more:'この型で作った道具の例: <a href="../saiten-goukei/">採点の合計ツール</a>'},
+{id:"ep23",ep:"第23回",title:"時間割の入れ替え候補",lead:"先生や組は「先生A」「1組」のような記号にして、候補を出してもらいます。決めるのは人です。",
+ head:"次の条件で、授業の入れ替え候補を出してください。",
+ fields:[["変更したいコマ",""],["動かせない条件","",1],["守りたい条件","",1],["候補の数",""]],
+ tail:"各候補の理由も書いてください。",
+ ex:["月曜2時間目の英語(先生B)","先生Bは火曜の午後が出張","同じ教科を同じ日に重ねない","3つ"],
+ check:["先生や教室が重なっていないか","動かせない条件を破っていないか","前後の授業に無理がないか","決める前に関係する先生に確かめ、決めたら連絡・記録する","変更前の形を残しておく"]},
+{id:"ep49",ep:"第49回",title:"アプリ(小さな道具)を頼む",lead:"毎回ほぼ同じ手順で、手順を言葉にできる作業から選びます。一度に頼むのは1つです。",
+ head:"次の内容で、小さなアプリを作ってください。",
+ fields:[["だれが使うか",""],["入れるもの",""],["出てほしいもの",""],["守ってほしいこと","",1]],
+ tail:"",
+ ex:["学年の先生(パソコンに詳しくない人もいる)","提出物の一覧の表(出席番号と、出した・出していない)","まだ出していない番号の一覧","元のファイルは変えない。通信はしない"],
+ check:["試すときはダミーのデータを使う(ダミーもAIに作ってもらえる)","感想は具体的に伝える(「ボタンが小さくて押しにくい」など)","うまくいかないときは、作業を小さく分ける・言い換える・別のやり方を聞く","アプリが出した結果は、人の目で確かめる"]},
+{id:"ep51",ep:"第51回",title:"お知らせ文(材料から)",lead:"事実は自分で箇条書きにして渡し、読む人・口調・長さを伝えて、案を2〜3つ出してもらいます。",
+ head:"次の材料で、お知らせ文の下書きを2〜3案作ってください。",
+ fields:[["読む人",""],["口調",""],["長さ",""],["材料(箇条書き)","",1],["学校のひな形の見出し",""],["直してほしい所",""]],
+ tail:"",
+ ex:["保護者","ていねいで、やわらかく","A4で半分","・【日付】に三者面談\n・場所は各教室\n・上履きを持ってくる\n・都合が悪い場合は【締め切り】までに担任へ","ごあいさつ/日時/場所/持ち物/お願い","(2回目以降に) 2段落目だけ短くしてください"],
+ check:["日にち・時間・場所が材料と合っているか(1つずつ見比べる)","約束しすぎていないか","言い方・誤字","お詫びや苦情への返事は参考にとどめ、最後は先生と管理職で考える","配る前に管理職の確認を受ける"]},
+{id:"ep52",ep:"第52回",title:"会議メモを議事録に",lead:"走り書きのメモを、決定事項・宿題・次回の予定に分けてもらいます。人物は記号にします。",
+ head:"次のメモを、議事録の形に整理してください。",
+ fields:[["読む人",""],["形(見出し)","決定事項/宿題(担当・期限を表に)/次回の予定"],["守ること","メモにないことは書かない"],["材料(メモ。人物は記号)","",1]],
+ tail:"",
+ ex:["学年の先生","決定事項/宿題(担当・期限を表に)/次回の予定","メモにないことは書かない","・校外学習のしおりは先生Aが作る、来週金曜まで\n・バスの座席は班ごと\n・次回は【日付】の放課後"],
+ check:["決定事項・担当・期限が、メモと合っているか","言っていないことが書かれていないか","出席者にも確かめてから共有する","人事の話や、特定の生徒の事情に関わる内容は渡さない"],
+ more:'決まったことの管理には <a href="../templates/議事録の型.xlsx">議事録の型(xlsx)</a> を使えます。'},
+{id:"ep53",ep:"第53回",title:"アンケートの自由記述の整理",lead:"1行に1つの回答に整え、名前や特定できる言葉を消してから渡します。件数や割合は表計算ソフトで数えます。",
+ head:"次のアンケートの自由記述を整理してください。",
+ fields:[["目的",""],["形","テーマ別に分け、代表的な意見を3つ、少数意見も"],["守ること","回答にないことは書かない"],["材料(整えた回答。人物は記号)","",1]],
+ tail:"",
+ ex:["授業の改善点を見つける","テーマ別に分け、代表的な意見を3つ、少数意見も","回答にないことは書かない","・説明がもう少しゆっくりだとうれしい\n・ペアで話す時間が楽しい\n・宿題の量がちょうどよい\n・板書を写す時間がほしい"],
+ check:["テーマの分け方が妥当か","代表的な意見が、原文に本当にあるか(いくつか抜き出して照合)","抜けている意見がないか","件数や割合は自分で数える","回答が少ないときは、書き手が分かるおそれがあるので渡さない"]}
+];
+var nav=document.getElementById("nav"),list=document.getElementById("list");
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var PHONE=/0\d{1,4}[-ー－]?\d{1,4}[-ー－]?\d{3,4}/,MAIL=/[\w.+-]+@[\w-]+\.[\w.]+/;
+DATA.forEach(function(d){
+  var a=document.createElement("a");a.href="#"+d.id;a.textContent=d.title;nav.appendChild(a);
+  var s=document.createElement("section");s.id=d.id;
+  var h='<h2>'+esc(d.title)+'<span class="ep">'+d.ep+'の動画</span></h2><p class="lead">'+esc(d.lead)+'</p>';
+  d.fields.forEach(function(f,i){
+    var fid=d.id+"_"+i;
+    h+='<div class="f"><label for="'+fid+'">'+esc(f[0])+'</label>'+(f[2]?'<textarea id="'+fid+'">'+esc(f[1])+'</textarea>':'<input id="'+fid+'" value="'+esc(f[1])+'">')+'</div>';
+  });
+  h+='<div class="btns"><button type="button" data-a="ex">例を入れる</button><button type="button" data-a="clr">欄を空にする</button></div>';
+  h+='<div class="outh">AIに送る文</div><textarea class="out" readonly aria-label="AIに送る文"></textarea>';
+  h+='<div class="btns"><button type="button" class="main" data-a="copy">コピーする</button><span class="done"></span></div><div class="warn"></div>';
+  h+='<details><summary>返ってきたら確かめること</summary><ul>'+d.check.map(function(c){return"<li>"+esc(c)+"</li>"}).join("")+'</ul></details>';
+  if(d.more)h+='<p class="note">'+d.more+'</p>';
+  s.innerHTML=h;list.appendChild(s);
+  var out=s.querySelector(".out"),warn=s.querySelector(".warn"),done=s.querySelector(".done");
+  function inputs(){return d.fields.map(function(f,i){return document.getElementById(d.id+"_"+i)})}
+  function build(){
+    var lines=[d.head];
+    inputs().forEach(function(el,i){
+      var v=el.value.trim(),lab=d.fields[i][0];
+      if(v.indexOf("\n")>=0)lines.push(lab+"：\n"+v);else lines.push(lab+"："+v);
+    });
+    if(d.tail)lines.push(d.tail);
+    out.value=lines.join("\n");
+    out.style.height="auto";out.style.height=(out.scrollHeight+4)+"px";
+    var t=out.value;
+    warn.textContent=(PHONE.test(t)||MAIL.test(t))?"電話番号やメールアドレスのような文字があります。消すか記号に置きかえてください。":"";
+    done.textContent="";
+  }
+  s.addEventListener("input",build);
+  s.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    var act=b.getAttribute("data-a");
+    if(act==="ex"){inputs().forEach(function(el,i){el.value=d.ex[i]});build()}
+    else if(act==="clr"){inputs().forEach(function(el,i){el.value=d.fields[i][1]});build()}
+    else if(act==="copy"){
+      var t=out.value;
+      var ok=function(){done.textContent="コピーしました"};
+      var fallback=function(){out.removeAttribute("readonly");out.select();try{document.execCommand("copy");ok()}catch(err){done.textContent="文を選んでコピーしてください"}out.setAttribute("readonly","")};
+      if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok,fallback)}else fallback();
+    }
+  });
+  build();
+});
+})();
+</script>
+</body></html>

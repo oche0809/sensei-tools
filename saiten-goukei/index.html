@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>採点の合計ツール</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6;line-height:1.6}
+#app{max-width:1000px;margin:0 auto;padding:16px 16px 60px}
+h1{font-size:1.2rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:22px 0 6px;border-bottom:2px solid #d8dde6;padding-bottom:3px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700;vertical-align:middle}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:10px 0}
+input[type=number]{font:inherit;font-size:1.05rem;padding:6px 8px;border:1px solid #bbb;border-radius:8px;width:5em}
+button{font:inherit;font-size:1rem;font-weight:700;padding:8px 16px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+#haiten{display:flex;flex-wrap:wrap;gap:6px 12px}
+#haiten label{background:#fff;border:1px solid #ccd;border-radius:8px;padding:4px 8px;font-size:.95rem}
+#haiten input{width:4em;font-size:1rem;padding:4px 6px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;background:#fff}
+th,td{border:1px solid #ccd;padding:3px 6px;text-align:right;white-space:nowrap}
+th{background:#eef2f7;text-align:center;font-weight:700}
+#grid input{width:3.6em;font:inherit;font-size:1rem;padding:3px 4px;border:1px solid #ddd;border-radius:4px;text-align:right}
+#grid input.bad{background:#fde8e6;border-color:#b3261e}
+#grid td.tot{font-weight:800;min-width:4em}
+#grid td.st{text-align:left;color:#b3261e;font-size:.85rem;min-width:7em}
+#grid tr.skip td{color:#999}
+#msg{color:#b3261e;font-weight:700;margin:8px 0}
+#msg ul{margin:4px 0;padding-left:1.4em}
+.sum{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.sum div{background:#fff;border:1px solid #ccd;border-radius:10px;padding:6px 14px;min-width:7.5em}
+.sum span{display:block;font-size:.85rem;color:#555}
+.sum b{font-size:1.5rem}
+.bars td{text-align:left}
+.bar{display:inline-block;height:1em;background:#1d5fa8;vertical-align:middle;border-radius:2px}
+details{margin:10px 0}
+summary{cursor:pointer;font-weight:700;color:#1d5fa8}
+textarea{width:100%;font:inherit;font-size:.95rem;min-height:7em;padding:6px;border:1px solid #bbb;border-radius:8px}
+@media print{.row,.note,.badge,button,details.paste,#msg:empty{display:none}#app{padding:0}#grid input{border:none}}
+</style></head><body>
+<div id="app">
+  <h1>採点の合計ツール<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">出席番号ごとに、問ごとの点数を入れると、合計・平均・最高点・最低点と、点数の分布を出します。点数を付けるのは先生です。このツールは答案の読み取りや成績の判定はしません。</p>
+  <div class="row">
+    <label>問題の数 <input type="number" id="nq" min="1" max="20" value="5"></label>
+    <label>人数(出席番号の最後) <input type="number" id="np" min="1" max="50" value="30"></label>
+  </div>
+  <div class="note">各問の配点</div>
+  <div id="haiten"></div>
+  <div class="row">
+    <button type="button" id="demo">架空のデータで試す</button>
+    <button type="button" id="clear">点数を全部消す</button>
+    <button type="button" id="csv">CSVで保存</button>
+    <button type="button" id="print">印刷する</button>
+  </div>
+  <details class="paste"><summary>表計算ソフトからまとめて貼り付ける</summary>
+    <p class="note">1行に1人分を貼り付けます。「出席番号・問1・問2…」の順(番号つき)か、「問1・問2…」だけ(上から1番、2番…)のどちらでも入ります。名前の列は入れないでください。</p>
+    <textarea id="pasteBox" aria-label="貼り付ける欄"></textarea>
+    <div class="row"><button type="button" id="pasteBtn">表に入れる</button></div>
+  </details>
+  <p class="note">Enterキーで、下の番号の同じ問に進みます。全部空の番号は、欠席として集計に入れません。</p>
+  <div class="wrap"><table id="grid"></table></div>
+  <div id="msg"></div>
+  <h2>集計</h2>
+  <div class="sum" id="sum"></div>
+  <h2>問ごとの平均</h2>
+  <div class="wrap"><table id="qtbl"></table></div>
+  <h2>点数の分布</h2>
+  <table class="bars" id="dist"></table>
+  <details><summary>合計の高い順に並べた一覧</summary><div class="wrap"><table id="rank"></table></div></details>
+  <p class="note">入力した点数は保存しません。ページを閉じたり読み込み直したりすると消えます。本番では元の点数を控えておき、結果は数人分を手計算で確かめてください。</p>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var vals=[],hai=[];
+  function toHalf(s){return String(s).replace(/[０-９．]/g,function(c){return c==="．"?".":String.fromCharCode(c.charCodeAt(0)-65248)}).trim()}
+  function clampInt(el,min,max,def){var v=parseInt(toHalf(el.value),10);if(!(v>=min&&v<=max))return def;return v}
+  function nq(){return clampInt($("nq"),1,20,5)}
+  function np(){return clampInt($("np"),1,50,30)}
+  function r1(x){return Math.round(x*10)/10}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function buildHaiten(){
+    var k=nq(),h="";
+    for(var j=0;j<k;j++){if(hai[j]==null)hai[j]="20";h+='<label>問'+(j+1)+' <input data-h="'+j+'" value="'+esc(hai[j])+'" inputmode="decimal"></label>'}
+    $("haiten").innerHTML=h;
+  }
+  function buildGrid(){
+    var k=nq(),n=np(),h="<tr><th>番号</th>";
+    for(var j=0;j<k;j++)h+="<th>問"+(j+1)+"</th>";
+    h+="<th>合計</th><th>確認</th></tr>";
+    for(var i=0;i<n;i++){
+      if(!vals[i])vals[i]=[];
+      h+='<tr id="r'+i+'"><th>'+(i+1)+'</th>';
+      for(var j2=0;j2<k;j2++){var v=vals[i][j2]==null?"":vals[i][j2];h+='<td><input data-i="'+i+'" data-j="'+j2+'" value="'+esc(v)+'" inputmode="decimal" aria-label="'+(i+1)+'番 問'+(j2+1)+'"></td>'}
+      h+='<td class="tot"></td><td class="st"></td></tr>';
+    }
+    $("grid").innerHTML=h;
+    calc();
+  }
+  function parseScore(s){
+    s=toHalf(s);if(s==="")return{empty:true};
+    if(!/^\d+(\.\d+)?$/.test(s))return{bad:"数字でない"};
+    return{v:parseFloat(s)};
+  }
+  function calc(){
+    var k=nq(),n=np(),full=0,haiOk=true,errs=[];
+    var H=[];
+    for(var j=0;j<k;j++){var p=parseScore(hai[j]==null?"":hai[j]);if(p.v==null||p.v<=0){haiOk=false;H[j]=null}else{H[j]=p.v;full+=p.v}}
+    if(!haiOk)errs.push("配点に、0より大きい数字を入れてください。");
+    var rows=[],skipped=0,incomplete=0;
+    for(var i=0;i<n;i++){
+      var tr=$("r"+i);if(!tr)continue;
+      var tot=0,empty=0,bad=[],cells=tr.querySelectorAll("input");
+      for(var j3=0;j3<k;j3++){
+        var p2=parseScore(vals[i]&&vals[i][j3]!=null?vals[i][j3]:"");
+        var el=cells[j3],isBad=false;
+        if(p2.empty)empty++;
+        else if(p2.bad){bad.push("問"+(j3+1)+"が数字でない");isBad=true}
+        else if(H[j3]!=null&&p2.v>H[j3]){bad.push("問"+(j3+1)+"が配点より大きい");isBad=true}
+        else tot+=p2.v;
+        el.classList.toggle("bad",isBad);
+      }
+      var st="",totCell=tr.querySelector(".tot"),stCell=tr.querySelector(".st");
+      tr.classList.remove("skip");
+      if(empty===k){tr.classList.add("skip");totCell.textContent="";skipped++}
+      else if(bad.length){st=bad.join("、");totCell.textContent="";errs.push((i+1)+"番: "+bad.join("、"))}
+      else if(empty>0){st="空欄あり";totCell.textContent=r1(tot);incomplete++;errs.push((i+1)+"番: 空欄の問があります(集計に入れていません)")}
+      else{totCell.textContent=r1(tot);rows.push({no:i+1,tot:tot,sc:vals[i].slice(0,k).map(function(x){return parseFloat(toHalf(x))})})}
+      stCell.textContent=st;
+    }
+    $("msg").innerHTML=errs.length?"<ul>"+errs.map(function(e){return"<li>"+esc(e)+"</li>"}).join("")+"</ul>":"";
+    var m=rows.length,sumBox="";
+    function box(t,v){return"<div><span>"+t+"</span><b>"+v+"</b></div>"}
+    if(m&&haiOk){
+      var ts=rows.map(function(r){return r.tot}).sort(function(a,b){return a-b});
+      var avg=ts.reduce(function(a,b){return a+b},0)/m;
+      var med=m%2?ts[(m-1)/2]:(ts[m/2-1]+ts[m/2])/2;
+      sumBox=box("集計した人数",m+"人")+box("満点",r1(full)+"点")+box("平均",r1(avg)+"点")+box("最高点",r1(ts[m-1])+"点")+box("最低点",r1(ts[0])+"点")+box("真ん中の点(中央値)",r1(med)+"点");
+    }else sumBox='<p class="note">全部の問に点数が入った人がいると、ここに出ます。</p>';
+    if(skipped||incomplete)sumBox+='<p class="note" style="width:100%">欠席・未入力として除いた番号: '+skipped+'人'+(incomplete?'/空欄があって除いた番号: '+incomplete+'人':'')+'</p>';
+    $("sum").innerHTML=sumBox;
+    var qh="<tr><th></th>",a;for(a=0;a<k;a++)qh+="<th>問"+(a+1)+"</th>";qh+="</tr><tr><th>配点</th>";
+    for(a=0;a<k;a++)qh+="<td>"+(H[a]==null?"":r1(H[a]))+"</td>";qh+="</tr><tr><th>平均点</th>";
+    var qa=[];for(a=0;a<k;a++){var s=0;rows.forEach(function(r){s+=r.sc[a]});qa[a]=m?s/m:null;qh+="<td>"+(m?r1(qa[a]):"")+"</td>"}
+    qh+="</tr><tr><th>得点率</th>";
+    for(a=0;a<k;a++)qh+="<td>"+(m&&H[a]?Math.round(qa[a]/H[a]*100)+"%":"")+"</td>";
+    $("qtbl").innerHTML=qh+"</tr>";
+    var dh="";
+    if(m&&haiOk){
+      var bins=[0,0,0,0,0,0,0,0,0,0],w=full/10;
+      rows.forEach(function(r){var b=Math.floor(r.tot/w+1e-9);if(b>9)b=9;if(b<0)b=0;bins[b]++});
+      var mx=Math.max.apply(null,bins)||1;
+      for(var b2=9;b2>=0;b2--){
+        var lo=r1(w*b2),hi=r1(w*(b2+1));
+        var lab=b2===9?lo+"点以上":lo+"点以上 "+hi+"点未満";
+        dh+="<tr><th>"+lab+"</th><td><span class=\"bar\" style=\"width:"+Math.round(bins[b2]/mx*260)+"px\"></span> "+bins[b2]+"人</td></tr>";
+      }
+    }
+    $("dist").innerHTML=dh;
+    var rk="";
+    if(m){
+      var srt=rows.slice().sort(function(x,y){return y.tot-x.tot||x.no-y.no});
+      rk="<tr><th>順</th><th>番号</th><th>合計</th></tr>";
+      srt.forEach(function(r,idx){rk+="<tr><td>"+(idx+1)+"</td><td>"+r.no+"</td><td>"+r1(r.tot)+"</td></tr>"});
+    }
+    $("rank").innerHTML=rk;
+  }
+  $("haiten").addEventListener("input",function(e){var j=e.target.getAttribute("data-h");if(j==null)return;hai[+j]=e.target.value;calc()});
+  $("grid").addEventListener("input",function(e){var i=e.target.getAttribute("data-i");if(i==null)return;var j=+e.target.getAttribute("data-j");if(!vals[+i])vals[+i]=[];vals[+i][j]=e.target.value;calc()});
+  $("grid").addEventListener("keydown",function(e){
+    if(e.key!=="Enter")return;var t=e.target;if(t.tagName!=="INPUT")return;e.preventDefault();
+    var i=+t.getAttribute("data-i")+(e.shiftKey?-1:1),j=t.getAttribute("data-j");
+    var nx=document.querySelector('#grid input[data-i="'+i+'"][data-j="'+j+'"]');if(nx){nx.focus();nx.select()}
+  });
+  $("nq").addEventListener("change",function(){buildHaiten();buildGrid()});
+  $("np").addEventListener("change",buildGrid);
+  function hasData(){return vals.some(function(r){return r&&r.some(function(x){return x!=null&&String(x).trim()!==""})})}
+  $("demo").addEventListener("click",function(){
+    if(hasData()&&!confirm("入っている点数を、架空のデータに置きかえます。よろしいですか？"))return;
+    var k=nq(),n=np();vals=[];
+    for(var i=0;i<n;i++){vals[i]=[];
+      if(i===n-1&&n>=4)continue;
+      for(var j=0;j<k;j++){var h=parseFloat(toHalf(hai[j]))||10;var rate=Math.min(1,Math.max(0,0.35+Math.random()*0.75));vals[i][j]=String(Math.round(h*rate))}
+    }
+    if(n>=4){for(var j2=0;j2<k;j2++){vals[0][j2]=String(parseFloat(toHalf(hai[j2]))||0);vals[1][j2]="0"}}
+    buildGrid();
+  });
+  $("clear").addEventListener("click",function(){if(hasData()&&!confirm("入っている点数を全部消します。よろしいですか？"))return;vals=[];buildGrid()});
+  $("pasteBtn").addEventListener("click",function(){
+    var k=nq(),lines=$("pasteBox").value.split(/\r?\n/).filter(function(l){return l.trim()!==""});
+    if(!lines.length)return;
+    var withNo=lines.every(function(l){return l.split(/\t|,/).length===k+1});
+    var newVals=[],maxNo=0,err="";
+    lines.forEach(function(l,idx){
+      if(err)return;
+      var c=l.split(/\t|,/).map(function(x){return x.trim()});
+      var no=idx+1;
+      if(withNo){no=parseInt(toHalf(c.shift()),10);if(!(no>=1&&no<=50)){err="出席番号として読めない行があります: "+l;return}}
+      if(no>50){err="51人目以降は入りません。";return}
+      newVals[no-1]=c.slice(0,k);if(no>maxNo)maxNo=no;
+    });
+    if(err){alert(err);return}
+    if(hasData()&&!confirm("入っている点数を、貼り付けた内容に置きかえます。よろしいですか？"))return;
+    vals=newVals;if(maxNo>np())$("np").value=maxNo;buildGrid();
+  });
+  $("csv").addEventListener("click",function(){
+    var k=nq(),n=np(),head=["番号"];for(var j=0;j<k;j++)head.push("問"+(j+1));head.push("合計");
+    var out=[head.join(",")];
+    for(var i=0;i<n;i++){var tr=$("r"+i);var r=[i+1];for(var j2=0;j2<k;j2++){var v=vals[i]&&vals[i][j2]!=null?toHalf(vals[i][j2]):"";r.push(/^[\d.]*$/.test(v)?v:"")}r.push(tr.querySelector(".tot").textContent);out.push(r.join(","))}
+    var blob=new Blob(["\ufeff"+out.join("\r\n")],{type:"text/csv"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="採点の合計.csv";document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+  });
+  $("print").addEventListener("click",function(){window.print()});
+  buildHaiten();buildGrid();
+})();
+</script>
+</body></html>
