@@ -135,13 +135,16 @@ function styleSample() {
   const H2 = (t) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] });
   const B = (t) => new Paragraph({ numbering: { reference: "bul", level: 0 }, children: [new TextRun(t)] });
   return new Document({
-    styles, numbering, features: { updateFields: true },
+    styles, numbering,
     sections: [section([
       new Paragraph({ style: "Title", children: [new TextRun("校外学習のしおり(見本)")] }),
       P("この文書は、見出しスタイルの使い方を試すための見本です。内容はすべて架空です。",
         { p: { alignment: AlignmentType.CENTER, spacing: { after: 240 } } }),
-      new TableOfContents("目次", { hyperlink: true, headingStyleRange: "1-2" }),
-      ...empty(),
+      // 目次はページ番号まで書いておく(開くたびに「フィールドを更新しますか」と聞かれないように)。
+      // 見出しを変えたら、Wordで目次を右クリック →「フィールド更新」で作り直せる。
+      new TableOfContents("目次", { hyperlink: true, headingStyleRange: "1-2", beginDirty: false,
+        cachedEntries: [["1. 目的", 1], ["2. 日程", 1], ["2-1 午前", 2], ["2-2 午後", 2], ["3. 持ち物", 1],
+          ["4. 注意すること", 1]].map(([title, level]) => ({ title, level, page: 1 })) }),
       H1("1. 目的"),
       P("地域の施設を見学し、授業で学んだことを実際の場面で確かめる。"),
       H1("2. 日程"),
