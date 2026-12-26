@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>授業の流れ表示ツール</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;color:#222;background:#fbfaf6}
+#app{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.2rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:18px 0 6px}
+.badge{display:inline-block;font-size:.8rem;color:#1b6e3c;background:#e6f4ea;border:1px solid #bfe0c8;border-radius:999px;padding:2px 10px;margin-left:8px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:10px 0}
+input{font:inherit;font-size:1.05rem;padding:8px;border:1px solid #bbb;border-radius:8px}
+button{font:inherit;font-size:1.05rem;font-weight:700;padding:10px 18px;border:1px solid #1d5fa8;background:#fff;color:#1d5fa8;border-radius:10px;cursor:pointer}
+button.main{background:#1d5fa8;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.note{color:#555;font-size:.9rem;margin:4px 0}
+#goal{width:100%}
+.step{display:flex;gap:8px;align-items:center;margin:6px 0}
+.step .no{width:2em;text-align:right;font-weight:800;color:#1d5fa8}
+.step .txt{flex:1;min-width:0}
+.step .min{width:5em;text-align:right}
+.step .del{padding:6px 10px;font-size:.9rem;color:#a33;border-color:#c99}
+#sum{font-weight:700;color:#445}
+@media (max-width:600px){.step{gap:5px}.step .min{width:3.6em;padding:8px 4px}.step .no{width:1.2em}.step .del{padding:6px 7px}}
+#show{display:none;position:fixed;inset:0;background:#fbfaf6;padding:3vh 5vw;flex-direction:column;z-index:10}
+#show.on{display:flex}
+#sgoal{font-size:5.2vh;font-weight:800;border-bottom:.6vh solid #e53935;padding-bottom:1.2vh;margin-bottom:2.4vh}
+#sgoal small{display:block;font-size:2.6vh;color:#e53935;font-weight:700}
+#slist{flex:1;display:flex;flex-direction:column;gap:1.4vh;overflow:hidden}
+.s{display:flex;align-items:center;gap:2vw;font-size:4.6vh;font-weight:700;padding:1.2vh 2vw;border-radius:1.4vh;border:.4vh solid transparent;color:#222}
+.s .mk{width:5vh;text-align:center;font-weight:900}
+.s .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s .m{font-size:3.4vh;color:#666;white-space:nowrap}
+.s.done{color:#aaa}
+.s.done .mk{color:#2e9b57}
+.s.now{background:#fff;border-color:#1d5fa8;box-shadow:0 .6vh 0 #d5e3f3}
+.s.now .mk{color:#1d5fa8}
+#sbar{display:flex;align-items:center;gap:2vw;margin-top:2vh}
+#sleft{font-size:4.4vh;font-weight:800;color:#1d5fa8;flex:1}
+#sleft.over{color:#e53935}
+#sbar button{font-size:2.6vh;padding:1.2vh 2.4vw}
+@media print{.row,.note,.badge,.del,#addrow{display:none}#app{padding:0}input{border:none}}
+</style></head><body>
+<div id="app">
+  <h1>授業の流れ表示ツール<span class="badge">この端末の中だけで動作・通信なし</span></h1>
+  <p class="note">今日のめあてと、授業の流れを入れて「大きく映す」を押すと、テレビやプロジェクターに大きく出せます。今の段階に色がつき、終わった段階には✓がつきます。</p>
+  <div class="row">
+    <button id="sample" type="button">例を入れる</button>
+    <button id="clear" type="button">全部消す</button>
+    <button id="print" type="button">印刷する</button>
+    <button id="go" class="main" type="button">大きく映す</button>
+  </div>
+  <h2>今日のめあて</h2>
+  <input id="goal" maxlength="40" placeholder="例:過去形の文を使って、週末のことを話そう">
+  <h2>授業の流れ <span id="sum"></span></h2>
+  <div id="steps"></div>
+  <div class="row" id="addrow"><button id="add" type="button">段階を足す</button><span class="note">段階は8つまでです。分は目安の時間です(空でもかまいません)。</span></div>
+  <p class="note">入れた内容は、この端末のブラウザにだけ残ります。名前などの個人情報は入れないでください。</p>
+  <p class="note">大きく映す画面では、「次へ」(→キー・スペースキー)で進み、「戻る」(←キー)で戻ります。Escキーで入力画面に戻ります。</p>
+</div>
+<div id="show">
+  <div id="sgoal"><small>今日のめあて</small><span id="sgoalt"></span></div>
+  <div id="slist"></div>
+  <div id="sbar"><div id="sleft"></div><button id="prev" type="button">戻る</button><button id="next" type="button" class="main">次へ</button><button id="close" type="button">入力に戻る</button></div>
+</div>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var KEY='sensei-tools-nagare', MAX=8;
+  var st={goal:'',steps:[]}, cur=0, t0=0, timer=null;
+  function blank(){st={goal:'',steps:[{t:'',m:''},{t:'',m:''},{t:'',m:''},{t:'',m:''}]}}
+  function load(){try{var d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&d.steps&&d.steps.length){st=d;return}}catch(e){} blank()}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+  function sample(){st={goal:'過去形の文を使って、週末のことを話そう',steps:[
+    {t:'あいさつ・前回のふり返り',m:'3'},{t:'単語の練習',m:'7'},{t:'新しい文の説明',m:'10'},
+    {t:'ペアで話す練習',m:'15'},{t:'書いてまとめる',m:'10'},{t:'今日のふり返り',m:'5'}]}}
+  function render(){
+    $('goal').value=st.goal; var box=$('steps'); box.innerHTML='';
+    st.steps.forEach(function(s,i){
+      var d=document.createElement('div'); d.className='step';
+      d.innerHTML='<span class="no">'+(i+1)+'</span><input class="txt" maxlength="24" placeholder="例:ペアで話す練習"><input class="min" type="number" min="0" max="60" placeholder="分"><span>分</span><button class="del" type="button">消す</button>';
+      var tx=d.querySelector('.txt'), mn=d.querySelector('.min');
+      tx.value=s.t; mn.value=s.m;
+      tx.oninput=function(){s.t=tx.value;tx.style.borderColor='';save()};
+      mn.oninput=function(){s.m=mn.value;save();sum()};
+      d.querySelector('.del').onclick=function(){st.steps.splice(i,1);if(!st.steps.length)st.steps.push({t:'',m:''});save();render()};
+      box.appendChild(d);
+    });
+    $('add').disabled=st.steps.length>=MAX; sum();
+  }
+  function sum(){var t=0;st.steps.forEach(function(s){t+=parseInt(s.m,10)||0});$('sum').textContent=t?'(合計 '+t+'分)':''}
+  function used(){return st.steps.filter(function(s){return s.t.trim()})}
+  function show(){
+    var ss=used();
+    if(!ss.length){var n=$('steps').querySelector('.txt'); if(n){n.focus();n.style.borderColor='#e53935'} return}
+    $('sgoalt').textContent=st.goal.trim(); $('sgoal').style.display=st.goal.trim()?'':'none';
+    cur=0; t0=Date.now(); $('next').disabled=false; $('show').classList.add('on'); paint();
+    clearInterval(timer); timer=setInterval(left,1000);
+  }
+  function paint(){
+    var ss=used(), box=$('slist'); box.innerHTML='';
+    ss.forEach(function(s,i){
+      var d=document.createElement('div'); d.className='s'+(i<cur?' done':i===cur?' now':'');
+      d.innerHTML='<span class="mk"></span><span class="t"></span><span class="m"></span>';
+      d.querySelector('.mk').textContent=i<cur?'✓':i===cur?'▶':String(i+1);
+      d.querySelector('.t').textContent=s.t; d.querySelector('.m').textContent=s.m?s.m+'分':'';
+      box.appendChild(d);
+    });
+    $('prev').disabled=cur===0; $('next').textContent=cur>=ss.length-1?'終わり':'次へ'; left();
+  }
+  function left(){
+    var ss=used(), el=$('sleft');
+    if(cur>=ss.length){el.textContent='おつかれさまでした';el.className='';return}
+    var s=ss[cur], m=parseInt(s.m,10);
+    if(!m){el.textContent='';el.className='';return}
+    var r=m*60-Math.floor((Date.now()-t0)/1000);
+    if(r>=0){el.textContent='この段階のめやす あと '+Math.floor(r/60)+'分'+('0'+r%60).slice(-2)+'秒';el.className=''}
+    else{var o=-r;el.textContent='めやすを '+Math.floor(o/60)+'分'+('0'+o%60).slice(-2)+'秒 こえています';el.className='over'}
+  }
+  function next(){var n=used().length; if(cur<n){cur++;t0=Date.now();paint(); if(cur>=n)$('next').disabled=true}}
+  function prev(){if(cur>0){cur--;t0=Date.now();$('next').disabled=false;paint()}}
+  function close(){$('show').classList.remove('on');clearInterval(timer)}
+  $('goal').oninput=function(){st.goal=$('goal').value;save()};
+  $('add').onclick=function(){if(st.steps.length<MAX){st.steps.push({t:'',m:''});save();render()}};
+  $('sample').onclick=function(){sample();save();render()};
+  $('clear').onclick=function(){blank();save();render()};
+  $('print').onclick=function(){window.print()};
+  $('go').onclick=show; $('next').onclick=next; $('prev').onclick=prev; $('close').onclick=close;
+  document.addEventListener('keydown',function(e){
+    if(!$('show').classList.contains('on'))return;
+    if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();next()}
+    else if(e.key==='ArrowLeft'){prev()} else if(e.key==='Escape'){close()}
+  });
+  load(); render();
+})();
+</script>
+</body></html>
