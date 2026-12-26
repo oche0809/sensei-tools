@@ -209,7 +209,7 @@ def reflection():
     center(ws, "G2:G201")
     wrap(ws, "E2:F201")
     ws.row_dimensions[1].height = 32
-    widths(ws, [8, 8, 10, 14, 34, 32, 10])
+    widths(ws, [10, 11, 10, 19, 34, 32, 14])
     ws.freeze_panes = "A2"
 
     s = wb.create_sheet("クラスごとのまとめ")
