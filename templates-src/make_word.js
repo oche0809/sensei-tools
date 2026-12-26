@@ -9,7 +9,8 @@ const {
 } = require("docx");
 
 const OUT = path.join(__dirname, "..", "templates");
-const FONT = { ascii: "游ゴシック", hAnsi: "游ゴシック", eastAsia: "游ゴシック" };
+// 書体: GoogleドキュメントとWindowsのWordの両方にある BIZ UDPゴシック(英語名で入れると両方で見つかる)
+const FONT = { ascii: "BIZ UDPGothic", hAnsi: "BIZ UDPGothic", eastAsia: "BIZ UDPGothic" };
 const A4 = { width: 11906, height: 16838 };
 const MARGIN = { top: 850, bottom: 850, left: 907, right: 907 }; // 約15〜16mm
 const CONTENT_W = A4.width - MARGIN.left - MARGIN.right; // 10092
@@ -109,13 +110,15 @@ function lessonPrint() {
   const act = (n) => [
     new Paragraph({ style: "Heading2", numbering: { reference: "num", level: 0 },
       children: [new TextRun(`【活動${n}の指示を書く】`)] }),
-    box(1500),
+    box(1400),
   ];
   return new Document({
     styles, numbering,
     sections: [section([
       table(w1, [new TableRow({ height: { value: 560, rule: "atLeast" }, children: [k("単元名", w1[0]), v(w1[1]),
         k("日付", w1[2]), cell(P("　　月　　日", { p: { alignment: AlignmentType.CENTER } }), w1[3])] })]),
+      // 表が続くとGoogleドキュメントは1つにまとめて上の行の幅を崩すので、ごく細い行で分ける
+      new Paragraph({ spacing: { before: 0, after: 0, line: 40, lineRule: "exact" }, run: { size: 2 }, children: [new TextRun({ text: "", size: 2 })] }),
       table(w2, [new TableRow({ height: { value: 560, rule: "atLeast" }, children: [k("組", w2[0]), v(w2[1]),
         k("番号", w2[2]), v(w2[3]), k("氏名", w2[4]), v(w2[5])] })]),
       new Paragraph({ style: "Heading1", children: [new TextRun("めあて")] }),
